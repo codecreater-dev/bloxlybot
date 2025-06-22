@@ -187,7 +187,7 @@ async def payment(ctx):
         inline=False
     )
     embed.add_field(
-        name="@Lemonade",
+        name="@Lemonade PayPal",
         value="[PayPal Link](https://www.paypal.me/lllemonade)\n*Ping @Lemonade when done.*",
         inline=False
     )
