@@ -90,11 +90,11 @@ async def whoinvited(ctx, user_input: str = None):
     if inviter_id:
         inviter = ctx.guild.get_member(inviter_id)
         if inviter:
-            await ctx.send(f'ℹ️ **{member.display_name}** was invited by **{inviter.display_name}** (ID: `{inviter.id}`).')
+            await ctx.send(f'{member.display_name} was invited by {inviter.display_name} (ID: `{inviter.id}`).')
         else:
-            await ctx.send(f'ℹ️ **{member.display_name}** was invited by someone who left the server (ID: `{inviter_id}`).')
+            await ctx.send(f'{member.display_name} was invited by someone who left the server (ID: `{inviter_id}`).')
     else:
-        await ctx.send(f'❗ I have no invite record for **{member.display_name}**.')
+        await ctx.send(f'❗ I have no invite record for {member.display_name}.')
 
 @bot.command()
 async def leavers(ctx):
@@ -102,9 +102,9 @@ async def leavers(ctx):
         await ctx.send("✅ No one has left the server yet.")
         return
 
-    message = "**🚪 People who left the server:**\n"
+    message = "**People who left the server:**\n"
     for leaver, inviter in left_users.items():
-        message += f"• {leaver} — invited by {inviter}\n"
+        message += f"- {leaver} — invited by {inviter}\n"
 
     await ctx.send(message)
 
@@ -124,7 +124,7 @@ async def garden_ps(ctx):
     chosen_link = random.choice(available_links)
     used_links[chosen_link] = current_time + REFRESH_TIME
 
-    await ctx.send(f" **Join The PS Link Below**:\n{chosen_link}")
+    await ctx.send(f"Join the private server:\n{chosen_link}")
 
     bot.loop.create_task(free_link_after_delay(chosen_link, REFRESH_TIME))
 
@@ -135,7 +135,7 @@ async def ps_list(ctx):
         await ctx.send("✅ No private server links are currently in use.")
         return
 
-    msg_lines = ["🔒 **Used Private Server Links:**"]
+    msg_lines = ["Used Private Server Links:"]
     for link, expire_time in used_links.items():
         remaining = int(expire_time - current_time)
         if remaining < 0:
@@ -162,7 +162,7 @@ async def prices(ctx):
 
     try:
         msg = await channel.fetch_message(MESSAGE_ID)
-        await ctx.send(f"📦 **Prices:**\n{msg.content}")
+        await ctx.send(f"Prices:\n{msg.content}")
     except discord.NotFound:
         await ctx.send("❗ Message not found.")
     except discord.Forbidden:
@@ -173,57 +173,39 @@ async def prices(ctx):
 @bot.command()
 async def payment(ctx):
     embed = discord.Embed(
-        title="💸 Choose a Seller and Make Payment",
+        title="Payment Instructions",
         description=(
-            "**⚠️ IMPORTANT: PAYPAL PAYMENTS MUST BE SENT AS 'FRIENDS & FAMILY' ⚠️**\n"
-            "Sending as 'Goods & Services' will result in NO product being delivered.\n\n"
-            "After completing the payment, please ping the seller in this channel."
+            "IMPORTANT:\n"
+            "- PayPal payments **must** be sent as 'Friends & Family'.\n"
+            "- Do NOT send as 'Goods & Services'. Doing so will result in **NO delivery**.\n"
+            "- After completing the payment, please **ping the seller** in this channel."
         ),
-        color=0xff0000  # Red for urgency
+        color=0xff0000
     )
 
     embed.add_field(
-        name="For Wonder",
-        value="[PayPal Link](https://www.paypal.me/josephc2421)\n*Ping @wonder when done.*",
-        inline=False
-    )
-    # Add other sellers as needed...
-
-    await ctx.send(embed=embed)
-
-async def payment(ctx):
-    embed = discord.Embed(
-        title="💸 Choose a Seller and Make Payment",
-        description=(
-            "Please use the links below to pay the corresponding seller.\n"
-            "After completing the payment, please ping the seller in this channel."
-        ),
-        color=0x00ff00
-    )
-
-    embed.add_field(
-        name="@Wonder PayPal",
-        value="[PayPal Link](https://www.paypal.me/josephc2421)\n*Ping @wonder when done.*",
+        name="Wonder PayPal",
+        value="[PayPal Link](https://www.paypal.me/josephc2421)\nPing @wonder when done.",
         inline=False
     )
     embed.add_field(
-        name="@Lemonade PayPal",
-        value="[PayPal Link](https://www.paypal.me/lllemonade)\n*Ping @Lemonade when done.*",
+        name="Lemonade PayPal",
+        value="[PayPal Link](https://www.paypal.me/lllemonade)\nPing @Lemonade when done.",
         inline=False
     )
     embed.add_field(
         name="Tree PayPal",
-        value="[PayPal Link](https://www.paypal.me/KevinNguyen72471)\n*Ping @wonder when done.*",
+        value="[PayPal Link](https://www.paypal.me/KevinNguyen72471)\nPing @wonder when done.",
         inline=False
     )
     embed.add_field(
-        name="BloxlyMart Website/Store",
-        value="[Payhip Link](https://payhip.com/BloxlyMarket)\n*Ping @Store when done.*",
+        name="BloxlyMart Website",
+        value="[Visit Store](https://payhip.com/BloxlyMarket)\nPing @Store when done.",
         inline=False
     )
     embed.add_field(
         name="CashApp Payment",
-        value="[CashApp Link](https://cash.app/$bloxlymarket)\n*Ping @wonder when done.*",
+        value="[CashApp Link](https://cash.app/$bloxlymarket)\nPing @wonder when done.",
         inline=False
     )
 
