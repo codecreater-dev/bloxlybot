@@ -182,22 +182,22 @@ async def payment(ctx):
     )
 
     embed.add_field(
-        name="For Wonder",
+        name="@Wonder PayPal (Fastest)",
         value="[PayPal Link](https://www.paypal.me/josephc2421)\n*Ping @wonder when done.*",
         inline=False
     )
     embed.add_field(
-        name="For Lemonade",
+        name="@Lemonade",
         value="[PayPal Link](https://www.paypal.me/lllemonade)\n*Ping @Lemonade when done.*",
         inline=False
     )
     embed.add_field(
-        name="For Store",
+        name="BloxlyMart Website/Store",
         value="[Payhip Link](https://payhip.com/BloxlyMarket)\n*Ping @Store when done.*",
         inline=False
     )
     embed.add_field(
-        name="For CashApp",
+        name="CashApp Payment",
         value="[CashApp Link](https://cash.app/$bloxlymarket)\n*Ping @wonder when done.*",
         inline=False
     )
