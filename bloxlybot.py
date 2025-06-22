@@ -175,6 +175,26 @@ async def payment(ctx):
     embed = discord.Embed(
         title="💸 Choose a Seller and Make Payment",
         description=(
+            "**⚠️ IMPORTANT: PAYPAL PAYMENTS MUST BE SENT AS 'FRIENDS & FAMILY' ⚠️**\n"
+            "Sending as 'Goods & Services' will result in NO product being delivered.\n\n"
+            "After completing the payment, please ping the seller in this channel."
+        ),
+        color=0xff0000  # Red for urgency
+    )
+
+    embed.add_field(
+        name="For Wonder",
+        value="[PayPal Link](https://www.paypal.me/josephc2421)\n*Ping @wonder when done.*",
+        inline=False
+    )
+    # Add other sellers as needed...
+
+    await ctx.send(embed=embed)
+
+async def payment(ctx):
+    embed = discord.Embed(
+        title="💸 Choose a Seller and Make Payment",
+        description=(
             "Please use the links below to pay the corresponding seller.\n"
             "After completing the payment, please ping the seller in this channel."
         ),
@@ -189,6 +209,11 @@ async def payment(ctx):
     embed.add_field(
         name="@Lemonade PayPal",
         value="[PayPal Link](https://www.paypal.me/lllemonade)\n*Ping @Lemonade when done.*",
+        inline=False
+    )
+    embed.add_field(
+        name="Tree PayPal",
+        value="[PayPal Link](https://www.paypal.me/KevinNguyen72471)\n*Ping @wonder when done.*",
         inline=False
     )
     embed.add_field(
