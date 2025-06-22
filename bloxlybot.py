@@ -5,8 +5,11 @@ import random
 import asyncio
 import time
 
-import os
-TOKEN = os.getenv(MTM4NDI1ODEzMDA2OTk0NjQ0OA.GfXa1C.Tpptqr6Nx8ok09t__ojkijd4aoB47hehMGNKfw)
+TOKEN = os.getenv("TOKEN")  # Correct way to load token
+
+if not TOKEN:
+    print("❌ ERROR: Bot token not found in environment variables.")
+    exit(1)
 
 intents = discord.Intents.default()
 intents.members = True
