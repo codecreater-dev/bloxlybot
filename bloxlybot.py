@@ -195,13 +195,19 @@ async def payment(ctx):
     )
 
     embed.add_field(
+        name="\u200b",  # Empty line BEFORE Website Store
+        value="\u200b",
+        inline=False
+    )
+
+    embed.add_field(
         name="WEBSITE STORE",
         value="[BLOXLYMART STORE](https://payhip.com/BloxlyMarket)",
         inline=False
     )
 
     embed.add_field(
-        name="\u200b",  # This is an empty field for spacing
+        name="\u200b",  # Empty line BEFORE CashApp
         value="\u200b",
         inline=False
     )
