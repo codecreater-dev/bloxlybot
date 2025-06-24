@@ -5,7 +5,7 @@ import random
 import asyncio
 import time
 
-TOKEN = os.getenv("TOKEN")  # Bot token loaded from environment variable
+TOKEN = os.getenv("TOKEN")
 
 if not TOKEN:
     print("❌ ERROR: Bot token not found in environment variables.")
@@ -181,14 +181,14 @@ async def payment(ctx):
             "➡️ **AFTER PAYING, PING THE SELLER IN THIS CHANNEL.**\n"
             "**PLEASE BE PATIENT** while your order is processed."
         ),
-        color=0xff0000  # Bright red for emphasis
+        color=0xff0000
     )
 
     embed.add_field(
         name="PAYPAL LINKS",
         value=(
-            "**WONDER:** [CLICK HERE](https://www.paypal.me/josephc2421)\n"
-            "**LEMONADE:** [CLICK HERE](https://www.paypal.me/lllemonade)\n"
+            "**WONDER:** [CLICK HERE](https://www.paypal.me/josephc2421)\n\n"
+            "**LEMONADE:** [CLICK HERE](https://www.paypal.me/lllemonade)\n\n"
             "**TREE:** [CLICK HERE](https://www.paypal.me/KevinNguyen72471)"
         ),
         inline=False
