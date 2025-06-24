@@ -201,8 +201,18 @@ async def payment(ctx):
     )
 
     embed.add_field(
+        name="\u200b",  # This is an empty field for spacing
+        value="\u200b",
+        inline=False
+    )
+
+    embed.add_field(
         name="CASHAPP",
-        value="[CASHAPP LINK](https://cash.app/$bloxlymarket)",
+        value=(
+            "[CASHAPP LINK](https://cash.app/$bloxlymarket)\n\n"
+            "**WHEN PAYING, DO NOT PUT THE ITEM NAME.**\n"
+            "➡️ **INSTEAD, PUT YOUR NAME, TICKET NUMBER, OR ROBLOX USERNAME**"
+        ),
         inline=False
     )
 
