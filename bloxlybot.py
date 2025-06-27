@@ -224,4 +224,24 @@ async def payment(ctx):
 
     await ctx.send(embed=embed)
 
+@bot.command(name='cbverify')
+async def cb_verify(ctx):
+    embed = discord.Embed(
+        title="CANDY BLOSSOM VERIFICATION STEPS",
+        description=(
+            "Please follow **ALL** of the steps below to verify your Candy Blossom account before proceeding:\n\n"
+            "**1️⃣ Send a screenshot of the Candy Blossom account settings.**\n"
+            "This should include the username and account info.\n\n"
+            "**2️⃣ Send a screenshot of you logged into the account inside the game 'Grow a Garden'.**\n"
+            "Make sure the **Candy Blossom tree** is clearly visible in the image.\n\n"
+            "**3️⃣ Once both screenshots are sent, ping the seller(s) in this ticket.**\n"
+            "Use `@wonder`, `@lemonade`, or your assigned seller's tag.\n\n"
+            "**4️⃣ Please wait patiently for verification.** Once verified, you will be allowed to proceed with changing the email linked to the Candy Blossom account.\n\n"
+            "⚠️ Make sure all screenshots are **clear and unedited.** Verification may be delayed if instructions are not followed properly."
+        ),
+        color=0x5cdb95  # Soft green tone
+    )
+
+    await ctx.send(embed=embed)
+
 bot.run(TOKEN)
