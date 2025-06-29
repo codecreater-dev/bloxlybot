@@ -17,6 +17,21 @@ intents.message_content = True
 
 bot = commands.Bot(command_prefix='!', intents=intents)
 
+EXEMPT_COMMANDS = {'payment', 'prices', 'cbverify'}
+
+@bot.check
+async def admin_check(ctx):
+    if ctx.command is None:
+        return False  # No command found, deny just in case
+    if ctx.command.name.lower() in EXEMPT_COMMANDS:
+        return True  # Allow these commands for everyone
+    # For all others, allow only admins
+    if ctx.author.guild_permissions.administrator:
+        return True
+    else:
+        await ctx.send("❌ You must be an administrator to use this command.")
+        return False
+
 PRIVATE_SERVER_LINKS = [
     "https://www.roblox.com/share?code=424aed961ebc7b408314f988ab972c83&type=Server",
     "https://www.roblox.com/share?code=069cfe93de249e43b7418a5f5a2b6e47&type=Server",
