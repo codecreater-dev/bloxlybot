@@ -33,11 +33,10 @@ guild_invites = {}
 inviter_of = {}
 left_users = {}
 
-VOUCHES_CHANNEL_ID = 1378129031202865162  # Vouches channel ID for pings
-WELCOME_CHANNEL_ID = 1378128360278065358  # Welcome message channel ID
-JOIN_CHANNEL_ID = 1378128360278065358      # Join message channel ID
+VOUCHES_CHANNEL_ID = 1378129031202865162  # Channel to send vouches ping
+WELCOME_CHANNEL_ID = 1378128360278065358  # Channel for welcome message and join ping
 
-TEST_USER_ID = 123456789012345678  # Replace this with YOUR Discord user ID for !testvouchesping
+YOUR_USER_ID = 123456789012345678  # <-- Replace with your Discord user ID for test vouches ping
 
 @bot.event
 async def on_ready():
@@ -67,7 +66,7 @@ async def on_member_join(member):
     else:
         print(f'{member} joined but invite could not be determined.')
 
-    # Welcome message (deleted after 5 seconds)
+    # Send welcome message and delete it after 5 seconds
     welcome_channel = bot.get_channel(WELCOME_CHANNEL_ID)
     if welcome_channel:
         welcome_message = (
@@ -78,19 +77,24 @@ async def on_member_join(member):
         await asyncio.sleep(5)
         await msg.delete()
 
-    # Vouches ping on member join in vouches channel
+    # Send vouches ping to VOUCHES_CHANNEL_ID, pinging the member who joined
     vouches_channel = bot.get_channel(VOUCHES_CHANNEL_ID)
     if vouches_channel:
-        role_ping = "<@&ROLE_ID>"  # Replace ROLE_ID with actual role ID or remove this if no role ping needed
-        message = f"{role_ping} {member.mention} just joined! Buy Pets/Request Our Services Here!"
-        sent_msg = await vouches_channel.send(message)
-        await asyncio.sleep(5)
-        await sent_msg.delete()
+        try:
+            msg = await vouches_channel.send(
+                f"{member.mention} Check out our reputable photo vouches!"
+            )
+            await asyncio.sleep(5)
+            await msg.delete()
+        except discord.Forbidden:
+            print("❗ Missing permission to send or delete vouches ping message.")
+        except discord.HTTPException as e:
+            print(f"❗ Failed to send/delete vouches ping message: {e}")
 
 @bot.event
 async def on_member_remove(member):
     inviter_id = inviter_of.get(member.id)
-    inviter = member.guild.get_member(inviter_id)
+    inviter = member.guild.get_member(inviter_id) if inviter_id else None
     inviter_name = inviter.display_name if inviter else "Unknown"
     left_users[member.display_name] = inviter_name
     print(f'{member.display_name} left the server. Invited by: {inviter_name}')
@@ -240,36 +244,71 @@ async def payment(ctx):
 
     embed.add_field(
         name="CASHAPP",
-        value="$CrazyLucky",
+        value="$CandyBlossom",
         inline=False
     )
+
+    embed.set_footer(text="Thank you for your business!")
 
     await ctx.send(embed=embed)
 
 @bot.command()
-async def cmds(ctx):
-    embed = discord.Embed(title="Commands List", color=0x00ff00)
-    embed.add_field(name="!gardenps", value="Get a random private server link", inline=False)
-    embed.add_field(name="!pslist", value="See which PS links are currently used", inline=False)
-    embed.add_field(name="!prices", value="Get price list from a pinned message", inline=False)
-    embed.add_field(name="!payment", value="Payment instructions and links", inline=False)
-    embed.add_field(name="!whoinvited <user>", value="Find who invited a user", inline=False)
-    embed.add_field(name="!leavers", value="Show people who left the server", inline=False)
-    embed.add_field(name="!testvouchesping", value="Send a test ping message to vouches channel", inline=False)
+async def cbverify(ctx):
+    embed = discord.Embed(
+        title="CANDY BLOSSOM VERIFICATION STEPS",
+        description=(
+            "Please follow **ALL** of the steps below to verify your Candy Blossom account before proceeding:\n\n"
+            "1️⃣ Send a picture of the candy blossom account settings\n"
+            "This should include the username and account info.\n\n"
+            "2️⃣ Take a screenshot of you logged into the account inside the game 'Grow a Garden'\n"
+            "Make sure the **Candy Blossom tree** is clearly visible in the image.\n\n"
+            "3️⃣ Once both screenshots are sent, ping the seller(s) in this ticket.\n"
+            "Use `@wonder`, `@lemonade`, or your assigned seller's tag.\n\n"
+            "4️⃣ Please wait patiently for verification. Once verified, you will be allowed to proceed with changing the email linked to the Candy Blossom account.\n\n"
+            "⚠️ Make sure all screenshots are **clear and unedited.** Verification may be delayed if instructions are not followed properly."
+        ),
+        color=0xff69b4
+    )
     await ctx.send(embed=embed)
 
-@bot.command(name='testvouchesping')
-async def test_vouches_ping(ctx):
-    vouches_channel = bot.get_channel(VOUCHES_CHANNEL_ID)
-    if not vouches_channel:
-        await ctx.send("❗ Could not find the vouches channel.")
-        return
+@bot.command()
+async def cmds(ctx):
+    commands_list = (
+        "**Commands List:**\n"
+        "• `!cbverify` — Shows Candy Blossom verification instructions.\n"
+        "• `!gardenps` — Gets a private server link for Grow a Garden.\n"
+        "• `!pslist` — Shows used private server links and their refresh time.\n"
+        "• `!prices` — Displays prices message from fixed message.\n"
+        "• `!payment` — Displays payment info embed.\n"
+        "• `!whoinvited [user]` — Shows who invited a user.\n"
+        "• `!leavers` — Shows list of people who left and their inviters.\n"
+        "• `!vouchesping` — Pings new members in the vouches channel.\n\n"
+        "**Test Commands:**\n"
+        "• `!testcbverify` — Sends the verification instructions embed (test).\n"
+        "• `!testvouchesping` — Sends a test vouches ping to the vouches channel (pings you).\n"
+    )
+    await ctx.send(commands_list)
 
-    test_user_mention = f"<@{TEST_USER_ID}>"
-    test_message = f"{test_user_mention} This is a test ping! Buy Pets/Request Our Services Here!"
-    sent_msg = await vouches_channel.send(test_message)
-    await asyncio.sleep(5)
-    await sent_msg.delete()
-    await ctx.send("✅ Test vouches ping sent and deleted.")
+# Test commands
+
+@bot.command()
+async def testcbverify(ctx):
+    """Test command to send the cbverify embed."""
+    await ctx.invoke(bot.get_command("cbverify"))
+
+@bot.command()
+async def testvouchesping(ctx):
+    """Test command to ping yourself in the vouches channel with the vouches message."""
+    vouches_channel = bot.get_channel(VOUCHES_CHANNEL_ID)
+    if vouches_channel:
+        try:
+            msg = await vouches_channel.send(f"<@{YOUR_USER_ID}> Check out our reputable photo vouches!")
+            await asyncio.sleep(5)
+            await msg.delete()
+            await ctx.send("✅ Test vouches ping sent and deleted.")
+        except Exception as e:
+            await ctx.send(f"❗ Failed to send test vouches ping: {e}")
+    else:
+        await ctx.send("❗ Vouches channel not found.")
 
 bot.run(TOKEN)
