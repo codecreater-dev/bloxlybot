@@ -33,6 +33,9 @@ guild_invites = {}
 inviter_of = {}
 left_users = {}
 
+JOIN_CHANNEL_ID = 1378128360278065358  # Channel to send welcome & vouch messages
+HEART_REACT_CHANNEL_ID = 1378129031202865162  # Channel to react with ❤️ to every message
+
 @bot.event
 async def on_ready():
     print(f'✅ Bot is online as {bot.user} (ID: {bot.user.id})')
@@ -60,6 +63,14 @@ async def on_member_join(member):
         print(f'{member} was invited by {used_invite.inviter}')
     else:
         print(f'{member} joined but invite could not be determined.')
+
+    # Send welcome + vouches ping message and delete after 5 seconds
+    channel = bot.get_channel(JOIN_CHANNEL_ID)
+    if channel:
+        # Ping the new member with your custom message
+        msg = await channel.send(f"{member.mention} Buy Pets/Request Our Services Here! 🌸")
+        await asyncio.sleep(5)
+        await msg.delete()
 
 @bot.event
 async def on_member_remove(member):
@@ -245,46 +256,12 @@ async def cb_verify(ctx):
     await ctx.send(embed=embed)
 
 @bot.event
-async def on_member_join(member):
-    guild = member.guild
-    before_invites = guild_invites.get(guild.id, [])
-    after_invites = await guild.invites()
-    guild_invites[guild.id] = after_invites
-
-    used_invite = None
-    for before_inv in before_invites:
-        after_inv = discord.utils.get(after_invites, code=before_inv.code)
-        if after_inv and after_inv.uses > before_inv.uses:
-            used_invite = after_inv
-            break
-
-    if used_invite:
-        inviter_of[member.id] = used_invite.inviter.id
-        print(f'{member} was invited by {used_invite.inviter}')
-    else:
-        print(f'{member} joined but invite could not be determined.')
-
-    # ✨ Send welcome message and delete it after 5 seconds
-    welcome_channel = bot.get_channel(1378128360278065358)
-    if welcome_channel:
-        welcome_message = (
-            f"✨ **Welcome, {member.mention}!** ✨\n"
-            f"**Buy Pets / Request Our Services Here!** 🛒🌸"
-        )
-        msg = await welcome_channel.send(welcome_message)
-        await asyncio.sleep(5)
-        await msg.delete()
-
-@bot.event
 async def on_message(message):
     # Prevent the bot from reacting to its own messages
     if message.author == bot.user:
         return
 
-    # Channel ID where reactions should occur
-    TARGET_CHANNEL_ID = 1378129031202865162
-
-    if message.channel.id == TARGET_CHANNEL_ID:
+    if message.channel.id == HEART_REACT_CHANNEL_ID:
         try:
             await message.add_reaction("❤️")
         except discord.Forbidden:
@@ -292,88 +269,28 @@ async def on_message(message):
         except discord.HTTPException as e:
             print(f"❗ Failed to add reaction: {e}")
 
-    # Allow commands to still work
     await bot.process_commands(message)
-@bot.event
-async def on_member_join(member):
-    # Channel ID where the bot sends the vouch message
-    WELCOME_CHANNEL_ID = 1378128360278065358
 
-    channel = bot.get_channel(WELCOME_CHANNEL_ID)
-    if channel:
-        try:
-            msg = await channel.send("✅ Check out our vouches")
-            await asyncio.sleep(5)
-            await msg.delete()
-        except discord.Forbidden:
-            print("❗ Missing permission to send or delete messages.")
-        except discord.HTTPException as e:
-            print(f"❗ Failed to send/delete welcome message: {e}")
-JOIN_CHANNEL_ID = 1378128360278065358  # Channel to send welcome messages
-
-@bot.event
-async def on_member_join(member):
-    channel = bot.get_channel(JOIN_CHANNEL_ID)
-    if channel:
-        message = await channel.send(f"Hey {member.mention}, **Buy Pets or Request Our Services Here!** 🌸")
-        await asyncio.sleep(5)
-        await message.delete()
+# TEST COMMANDS
 
 @bot.command(name='testjoin')
 async def test_join(ctx):
     channel = bot.get_channel(JOIN_CHANNEL_ID)
-    if not channel:
-        await ctx.send("❗ Could not find the join channel.")
-        return
+    if channel:
+        msg = await channel.send(f"{ctx.author.mention} Buy Pets/Request Our Services Here! 🌸 (Test)")
+        await asyncio.sleep(5)
+        await msg.delete()
+    else:
+        await ctx.send("❗ Join channel not found.")
 
-    message = await channel.send(f"Hey {ctx.author.mention}, **Buy Pets or Request Our Services Here!** 🌸 *(Test)*")
-    await asyncio.sleep(5)
-    await message.delete()
-    await ctx.send("✅ Test join message sent and deleted.")
-
-@bot.command(name='testvouchesping')
-@commands.has_permissions(administrator=True)
-async def test_vouches_ping(ctx):
-    channel_id = 1378128360278065358  # Your channel ID
-    channel = bot.get_channel(channel_id)
-    if channel is None:
-        await ctx.send("❗ Channel not found.")
-        return
-
-    # Replace with the role or user ID you want to ping
-    ping_target = "<@&ROLE_ID_OR_USER_ID>"  # example: "<@&123456789012345678>" for a role
-
-    message = f"{ping_target} Someone 'joined' (test)! Buy Pets/Request Our Services Here!"
-    msg = await channel.send(message)
-    await asyncio.sleep(5)
-    await msg.delete()
-    await ctx.send("Test join ping sent and deleted.")
-
-@bot.command(name='cmds')
-async def list_commands(ctx):
-    embed = discord.Embed(
-        title="Available Commands",
-        description=(
-            "**Main Commands:**\n"
-            "• !gardenps — Get a private server link\n"
-            "• !pslist — See currently used private server links\n"
-            "• !prices — Show prices info\n"
-            "• !payment — Payment instructions and links\n"
-            "• !cbverify — Candy Blossom account verification instructions\n"
-            "• !whoinvited [user] — See who invited a user\n"
-            "• !leavers — List users who left and their inviters\n\n"
-            "**Test Commands:**\n"
-            "• !testgardenps — Test private server link command\n"
-            "• !testpslist — Test private server list command\n"
-            "• !testprices — Test prices command\n"
-            "• !testpayment — Test payment instructions\n"
-            "• !testcbverify — Test Candy Blossom verification instructions\n"
-            "• !testwhoinvited — Test who invited command\n"
-            "• !testleavers — Test leavers command\n"
-            "• !testvouchesping — Test welcome ping for new joiners\n"
-        ),
-        color=0x3498db
-    )
-    await ctx.send(embed=embed)
+@bot.command(name='testvouches')
+async def test_vouches(ctx):
+    channel = bot.get_channel(JOIN_CHANNEL_ID)
+    if channel:
+        msg = await channel.send(f"{ctx.author.mention} Buy Pets/Request Our Services Here! 🌸 (Test Vouches Ping)")
+        await asyncio.sleep(5)
+        await msg.delete()
+    else:
+        await ctx.send("❗ Join channel not found.")
 
 bot.run(TOKEN)
