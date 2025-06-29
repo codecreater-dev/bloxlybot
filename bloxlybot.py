@@ -354,16 +354,23 @@ async def list_commands(ctx):
     embed = discord.Embed(
         title="Available Commands",
         description=(
-            "**!gardenps** - Get a private server link\n"
-            "**!pslist** - See currently used private server links\n"
-            "**!prices** - Show prices info\n"
-            "**!payment** - Payment instructions and links\n"
-            "**!cbverify** - Instructions to verify Candy Blossom account\n"
-            "**!whoinvited [user]** - See who invited a user\n"
-            "**!leavers** - List users who left and their inviters\n"
-            "**!testvouchesping** - Test welcome ping for new joiners\n"
-            "**!cmds** - Show this command list\n"
-            // Add any other commands here as you add them
+            "**Main Commands:**\n"
+            "• !gardenps — Get a private server link\n"
+            "• !pslist — See currently used private server links\n"
+            "• !prices — Show prices info\n"
+            "• !payment — Payment instructions and links\n"
+            "• !cbverify — Candy Blossom account verification instructions\n"
+            "• !whoinvited [user] — See who invited a user\n"
+            "• !leavers — List users who left and their inviters\n\n"
+            "**Test Commands:**\n"
+            "• !testgardenps — Test private server link command\n"
+            "• !testpslist — Test private server list command\n"
+            "• !testprices — Test prices command\n"
+            "• !testpayment — Test payment instructions\n"
+            "• !testcbverify — Test Candy Blossom verification instructions\n"
+            "• !testwhoinvited — Test who invited command\n"
+            "• !testleavers — Test leavers command\n"
+            "• !testvouchesping — Test welcome ping for new joiners\n"
         ),
         color=0x3498db
     )
