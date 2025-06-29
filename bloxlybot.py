@@ -18,7 +18,7 @@ intents.message_content = True
 bot = commands.Bot(command_prefix='!', intents=intents)
 
 PRIVATE_SERVER_LINKS = [
-    "https://www.roblox.com/share?code=8c90d412694f2f4898a7c444047f1dbc&type=Server",
+    "https://www.roblox.com/share?code=424aed961ebc7b408314f988ab972c83&type=Server",
     "https://www.roblox.com/share?code=069cfe93de249e43b7418a5f5a2b6e47&type=Server",
     "https://www.roblox.com/share?code=d764f58b7fb07b45a4082f42f91e4cea&type=Server",
     "https://www.roblox.com/share?code=75f1868a53b6494a8c83b13f680da795&type=Server",
@@ -264,13 +264,15 @@ async def on_member_join(member):
     else:
         print(f'{member} joined but invite could not be determined.')
 
-    # ✨ Jazzy welcome message to the specified channel
+    # ✨ Send welcome message and delete it after 5 seconds
     welcome_channel = bot.get_channel(1378128360278065358)
     if welcome_channel:
         welcome_message = (
             f"✨ **Welcome, {member.mention}!** ✨\n"
             f"**Buy Pets / Request Our Services Here!** 🛒🌸"
         )
-        await welcome_channel.send(welcome_message)
+        msg = await welcome_channel.send(welcome_message)
+        await asyncio.sleep(5)
+        await msg.delete()
 
 bot.run(TOKEN)
