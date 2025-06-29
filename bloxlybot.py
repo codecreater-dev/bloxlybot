@@ -136,7 +136,7 @@ async def payment(ctx):
         color=0xff0000
     )
     embed.add_field(
-        name=":paypal: PAYPAL LINKS",
+        name="<:paypal:1388958258559189137> PAYPAL LINKS",
         value=(
             "**WONDER:** [CLICK HERE](https://www.paypal.me/josephc2421)\n"
             "**LEMONADE:** [CLICK HERE](https://www.paypal.me/lllemonade)\n"
@@ -150,7 +150,7 @@ async def payment(ctx):
         inline=False
     )
     embed.add_field(
-        name=":cashapp: CASHAPP",
+        name="<:cashapp:1388957465474764950> CASHAPP",
         value=(
             "[CASHAPP LINK](https://cash.app/$bloxlymarket)\n\n"
             "**WHEN PAYING, DO NOT PUT THE ITEM NAME.**\n"
