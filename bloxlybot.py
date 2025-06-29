@@ -92,10 +92,8 @@ async def gardenps(ctx):
 
     chosen = random.choice(available_links)
     used_links[chosen] = now
-    await ctx.send("✅ Join Private Server Link:")
-    await ctx.send(chosen)  # Send plain link, not embedded
-    # Optional: Also DM user the link (remove if not wanted)
-    # await ctx.author.send(chosen)
+    await ctx.send("✅ Join the Server using the link below:")
+    await ctx.send(f"```{chosen}```")
 
 @bot.command()
 @admin_only()
