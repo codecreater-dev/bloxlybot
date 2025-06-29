@@ -92,8 +92,15 @@ async def gardenps(ctx):
 
     chosen = random.choice(available_links)
     used_links[chosen] = now
-    await ctx.send("✅ Join the Server using the link below:")
-    await ctx.send(f"```{chosen}```")
+
+    embed = discord.Embed(
+        title="✅ Join the Private Server",
+        description=f"Click the link below or copy it manually:\n```{chosen}```",
+        color=0x00ff99
+    )
+    embed.add_field(name="🔗 Click Here to Join", value=f"[Join Server]({chosen})", inline=False)
+
+    await ctx.send(embed=embed)
 
 @bot.command()
 @admin_only()
