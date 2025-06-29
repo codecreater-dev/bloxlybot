@@ -330,5 +330,22 @@ async def test_join(ctx):
     await asyncio.sleep(5)
     await message.delete()
     await ctx.send("✅ Test join message sent and deleted.")
+@bot.command(name='testvouchesping')
+@commands.has_permissions(administrator=True)
+async def test_vouches_ping(ctx):
+    channel_id = 1378128360278065358  # Your channel ID
+    channel = bot.get_channel(channel_id)
+    if channel is None:
+        await ctx.send("❗ Channel not found.")
+        return
+
+    # Replace with the role or user ID you want to ping
+    ping_target = "<@&ROLE_ID_OR_USER_ID>"  # example: "<@&123456789012345678>" for a role
+
+    message = f"{ping_target} Someone 'joined' (test)! Buy Pets/Request Our Services Here!"
+    msg = await channel.send(message)
+    await asyncio.sleep(5)
+    await msg.delete()
+    await ctx.send("Test join ping sent and deleted.")
 
 bot.run(TOKEN)
