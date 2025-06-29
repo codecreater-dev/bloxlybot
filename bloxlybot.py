@@ -309,5 +309,26 @@ async def on_member_join(member):
             print("❗ Missing permission to send or delete messages.")
         except discord.HTTPException as e:
             print(f"❗ Failed to send/delete welcome message: {e}")
+JOIN_CHANNEL_ID = 1378128360278065358  # Channel to send welcome messages
+
+@bot.event
+async def on_member_join(member):
+    channel = bot.get_channel(JOIN_CHANNEL_ID)
+    if channel:
+        message = await channel.send(f"Hey {member.mention}, **Buy Pets or Request Our Services Here!** 🌸")
+        await asyncio.sleep(5)
+        await message.delete()
+
+@bot.command(name='testjoin')
+async def test_join(ctx):
+    channel = bot.get_channel(JOIN_CHANNEL_ID)
+    if not channel:
+        await ctx.send("❗ Could not find the join channel.")
+        return
+
+    message = await channel.send(f"Hey {ctx.author.mention}, **Buy Pets or Request Our Services Here!** 🌸 *(Test)*")
+    await asyncio.sleep(5)
+    await message.delete()
+    await ctx.send("✅ Test join message sent and deleted.")
 
 bot.run(TOKEN)
