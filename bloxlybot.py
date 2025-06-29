@@ -330,6 +330,7 @@ async def test_join(ctx):
     await asyncio.sleep(5)
     await message.delete()
     await ctx.send("✅ Test join message sent and deleted.")
+
 @bot.command(name='testvouchesping')
 @commands.has_permissions(administrator=True)
 async def test_vouches_ping(ctx):
@@ -347,5 +348,25 @@ async def test_vouches_ping(ctx):
     await asyncio.sleep(5)
     await msg.delete()
     await ctx.send("Test join ping sent and deleted.")
+
+@bot.command(name='cmds')
+async def list_commands(ctx):
+    embed = discord.Embed(
+        title="Available Commands",
+        description=(
+            "**!gardenps** - Get a private server link\n"
+            "**!pslist** - See currently used private server links\n"
+            "**!prices** - Show prices info\n"
+            "**!payment** - Payment instructions and links\n"
+            "**!cbverify** - Instructions to verify Candy Blossom account\n"
+            "**!whoinvited [user]** - See who invited a user\n"
+            "**!leavers** - List users who left and their inviters\n"
+            "**!testvouchesping** - Test welcome ping for new joiners\n"
+            "**!cmds** - Show this command list\n"
+            // Add any other commands here as you add them
+        ),
+        color=0x3498db
+    )
+    await ctx.send(embed=embed)
 
 bot.run(TOKEN)
