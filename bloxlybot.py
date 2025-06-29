@@ -303,7 +303,7 @@ async def on_member_join(member):
     if channel:
         try:
             msg = await channel.send("✅ Check out our vouches")
-            await asyncio.sleep(1)
+            await asyncio.sleep(5)
             await msg.delete()
         except discord.Forbidden:
             print("❗ Missing permission to send or delete messages.")
