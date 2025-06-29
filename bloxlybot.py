@@ -244,4 +244,33 @@ async def cb_verify(ctx):
 
     await ctx.send(embed=embed)
 
+@bot.event
+async def on_member_join(member):
+    guild = member.guild
+    before_invites = guild_invites.get(guild.id, [])
+    after_invites = await guild.invites()
+    guild_invites[guild.id] = after_invites
+
+    used_invite = None
+    for before_inv in before_invites:
+        after_inv = discord.utils.get(after_invites, code=before_inv.code)
+        if after_inv and after_inv.uses > before_inv.uses:
+            used_invite = after_inv
+            break
+
+    if used_invite:
+        inviter_of[member.id] = used_invite.inviter.id
+        print(f'{member} was invited by {used_invite.inviter}')
+    else:
+        print(f'{member} joined but invite could not be determined.')
+
+    # ✨ Jazzy welcome message to the specified channel
+    welcome_channel = bot.get_channel(1378128360278065358)
+    if welcome_channel:
+        welcome_message = (
+            f"✨ **Welcome, {member.mention}!** ✨\n"
+            f"**Buy Pets / Request Our Services Here!** 🛒🌸"
+        )
+        await welcome_channel.send(welcome_message)
+
 bot.run(TOKEN)
