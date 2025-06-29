@@ -27,9 +27,8 @@ PRIVATE_SERVER_LINKS = [
 ]
 
 used_links = {}
-REFRESH_TIME = 330  # 5 minutes 30 seconds
+REFRESH_TIME = 300  # 5 minutes
 
-JOIN_CHANNEL_ID = 1378129031202865162
 VOUCHES_CHANNEL_ID = 1378129031202865162
 ORDER_CHANNEL_ID = 1378128360278065358
 
@@ -43,64 +42,76 @@ async def on_ready():
         invites = await guild.invites()
         guild_invites[guild.id] = invites
     print('✅ Cached invites for all guilds.')
+    bot.loop.create_task(clean_used_links())
 
 @bot.event
 async def on_member_join(member):
-    guild = member.guild
-    before_invites = guild_invites.get(guild.id, [])
-    after_invites = await guild.invites()
-    guild_invites[guild.id] = after_invites
-
-    used_invite = None
-    for before_inv in before_invites:
-        after_inv = discord.utils.get(after_invites, code=before_inv.code)
-        if after_inv and after_inv.uses > before_inv.uses:
-            used_invite = after_inv
-            break
-
-    if used_invite:
-        inviter_of[member.id] = used_invite.inviter.id
-        print(f'{member} was invited by {used_invite.inviter}')
-    else:
-        print(f'{member} joined but invite could not be determined.')
-
     vouch_channel = bot.get_channel(VOUCHES_CHANNEL_ID)
     order_channel = bot.get_channel(ORDER_CHANNEL_ID)
 
     if vouch_channel:
-        vouch_msg = await vouch_channel.send(f"{member.mention} Check Out Our Reputable Photo Vouches Here!")
+        msg = await vouch_channel.send(f"🎉 {member.mention} Check Out Our Reputable Vouches! 🎉")
         await asyncio.sleep(5)
-        await vouch_msg.delete()
+        await msg.delete()
 
     if order_channel:
-        order_msg = await order_channel.send(f"{member.mention} Purchase Pets/ Request Our Services Here!")
+        msg = await order_channel.send(f"🛍️ {member.mention} Buy Pets/Request Our Services Here! 🛍️")
         await asyncio.sleep(5)
-        await order_msg.delete()
+        await msg.delete()
 
-@bot.command(name='testvouchesping')
-@commands.has_permissions(administrator=True)
-async def test_vouches_ping(ctx):
-    channel = bot.get_channel(VOUCHES_CHANNEL_ID)
-    if not channel:
-        await ctx.send("❗ Vouches channel not found.")
+@bot.event
+async def on_message(message):
+    if message.channel.id == VOUCHES_CHANNEL_ID and not message.author.bot:
+        await message.add_reaction("❤️")
+    await bot.process_commands(message)
+
+def admin_only():
+    async def predicate(ctx):
+        if ctx.command.name in ["payment", "prices"]:
+            return True
+        if ctx.author.guild_permissions.administrator:
+            return True
+        await ctx.send("❌ You don't have access to this command.")
+        return False
+    return commands.check(predicate)
+
+@bot.command()
+@admin_only()
+async def gardenps(ctx):
+    now = time.time()
+    available_links = [link for link in PRIVATE_SERVER_LINKS if link not in used_links or now - used_links[link] > REFRESH_TIME]
+
+    if not available_links:
+        await ctx.send("⏳ All private server links are in use. Please try again shortly.")
         return
-    msg = await channel.send(f"{ctx.author.mention} Check Out Our Reputable Photo Vouches Here! *(Test)*")
-    await asyncio.sleep(5)
-    await msg.delete()
-    await ctx.send("✅ Test vouches ping sent and deleted.")
 
-@bot.command(name='testjoin')
-async def test_join(ctx):
+    chosen = random.choice(available_links)
+    used_links[chosen] = now
+    await ctx.author.send(f"{chosen}")
+    await ctx.send("✅ Join the Server!")
+
+@bot.command()
+@admin_only()
+async def pslist(ctx):
+    now = time.time()
+    lines = []
+    for link in PRIVATE_SERVER_LINKS:
+        if link in used_links:
+            time_left = max(0, REFRESH_TIME - (now - used_links[link]))
+            lines.append(f"❌ {link} (Refresh in {int(time_left)}s)")
+        else:
+            lines.append(f"✅ {link} (Available)")
+    await ctx.send("\n".join(lines))
+
+@bot.command()
+async def prices(ctx):
     channel = bot.get_channel(ORDER_CHANNEL_ID)
-    if not channel:
-        await ctx.send("❗ Order channel not found.")
-        return
-    msg = await channel.send(f"{ctx.author.mention} Purchase Pets/ Request Our Services Here! *(Test)*")
-    await asyncio.sleep(5)
-    await msg.delete()
-    await ctx.send("✅ Test join message sent and deleted.")
+    if channel:
+        await ctx.send(f"📌 Check prices here: {channel.mention}")
+    else:
+        await ctx.send("❌ Could not find the prices channel.")
 
-@bot.command(name='payment')
+@bot.command()
 async def payment(ctx):
     embed = discord.Embed(
         title="PAYMENT INFORMATION",
@@ -113,17 +124,15 @@ async def payment(ctx):
         ),
         color=0xff0000
     )
-
     embed.add_field(
         name="PAYPAL LINKS",
         value=(
-            "**WONDER:** [CLICK HERE](https://www.paypal.me/josephc2421)\n\n"
-            "**LEMONADE:** [CLICK HERE](https://www.paypal.me/lllemonade)\n\n"
+            "**WONDER:** [CLICK HERE](https://www.paypal.me/josephc2421)\n"
+            "**LEMONADE:** [CLICK HERE](https://www.paypal.me/lllemonade)\n"
             "**TREE:** [CLICK HERE](https://www.paypal.me/KevinNguyen72471)"
         ),
         inline=False
     )
-
     embed.add_field(
         name="CASHAPP",
         value=(
@@ -133,17 +142,16 @@ async def payment(ctx):
         ),
         inline=False
     )
-
     embed.add_field(
         name="WEBSITE STORE",
         value="[BLOXLYMART STORE](https://payhip.com/BloxlyMarket)",
         inline=False
     )
-
     await ctx.send(embed=embed)
 
-@bot.command(name='cbverify')
-async def cb_verify(ctx):
+@bot.command()
+@admin_only()
+async def cbverify(ctx):
     embed = discord.Embed(
         title="CANDY BLOSSOM VERIFICATION STEPS",
         description=(
@@ -160,3 +168,25 @@ async def cb_verify(ctx):
         color=0x5cdb95
     )
     await ctx.send(embed=embed)
+
+@bot.command()
+async def cmds(ctx):
+    cmds_list = [
+        "!gardenps - Get a private server link",
+        "!pslist - View all PS links and cooldowns",
+        "!prices - Link to prices channel",
+        "!payment - Show payment instructions",
+        "!cbverify - Candy Blossom verification steps",
+        "!cmds - List all bot commands"
+    ]
+    await ctx.send("**Available Commands:**\n" + "\n".join(cmds_list))
+
+async def clean_used_links():
+    while True:
+        now = time.time()
+        for link in list(used_links):
+            if now - used_links[link] > REFRESH_TIME:
+                del used_links[link]
+        await asyncio.sleep(60)
+
+bot.run(TOKEN)
