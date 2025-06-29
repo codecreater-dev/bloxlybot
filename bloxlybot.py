@@ -31,6 +31,8 @@ REFRESH_TIME = 300  # 5 minutes
 
 VOUCHES_CHANNEL_ID = 1378129031202865162
 ORDER_CHANNEL_ID = 1378128360278065358
+
+PRICES_CHANNEL_ID = 1379768871191318548
 PRICES_MESSAGE_ID = 1383300514485108787
 
 guild_invites = {}
@@ -50,13 +52,12 @@ async def on_member_join(member):
     vouch_channel = bot.get_channel(VOUCHES_CHANNEL_ID)
     order_channel = bot.get_channel(ORDER_CHANNEL_ID)
 
-    # Send order message first
+    # Send order message first, then vouches message, both pinging the new user with jazz emojis
     if order_channel:
         msg = await order_channel.send(f"🛍️ {member.mention} Buy Pets/Request Our Services Here! 🛍️")
         await asyncio.sleep(5)
         await msg.delete()
 
-    # Then send vouches message
     if vouch_channel:
         msg = await vouch_channel.send(f"🎉 {member.mention} Check Out Our Reputable Vouches! 🎉")
         await asyncio.sleep(5)
@@ -70,8 +71,8 @@ async def on_message(message):
 
 def admin_only():
     async def predicate(ctx):
-        # payment and prices open for everyone
-        if ctx.command.name in ["payment", "prices", "cmds"]:
+        # payment and prices commands are open to everyone
+        if ctx.command.name in ["payment", "prices"]:
             return True
         if ctx.author.guild_permissions.administrator:
             return True
@@ -91,9 +92,10 @@ async def gardenps(ctx):
 
     chosen = random.choice(available_links)
     used_links[chosen] = now
-    # Send the private server link in the same channel (not embed)
-    await ctx.send(chosen)
-    await ctx.send("✅ Join the Server!")
+    await ctx.send("✅ Join Private Server Link:")
+    await ctx.send(chosen)  # Send plain link, not embedded
+    # Optional: Also DM user the link (remove if not wanted)
+    # await ctx.author.send(chosen)
 
 @bot.command()
 @admin_only()
@@ -110,8 +112,12 @@ async def pslist(ctx):
 
 @bot.command()
 async def prices(ctx):
+    channel = bot.get_channel(PRICES_CHANNEL_ID)
+    if not channel:
+        await ctx.send("❌ Could not find the prices channel.")
+        return
     try:
-        msg = await ctx.channel.fetch_message(PRICES_MESSAGE_ID)
+        msg = await channel.fetch_message(PRICES_MESSAGE_ID)
         await ctx.send(msg.content)
     except Exception:
         await ctx.send("❌ Could not retrieve the prices message.")
@@ -130,7 +136,7 @@ async def payment(ctx):
         color=0xff0000
     )
     embed.add_field(
-        name="PAYPAL LINKS",
+        name=":paypal: PAYPAL LINKS",
         value=(
             "**WONDER:** [CLICK HERE](https://www.paypal.me/josephc2421)\n"
             "**LEMONADE:** [CLICK HERE](https://www.paypal.me/lllemonade)\n"
@@ -139,17 +145,17 @@ async def payment(ctx):
         inline=False
     )
     embed.add_field(
-        name="CASHAPP",
+        name=":bloxlymart: WEBSITE STORE",
+        value="[BLOXLYMART STORE](https://payhip.com/BloxlyMarket)",
+        inline=False
+    )
+    embed.add_field(
+        name=":cashapp: CASHAPP",
         value=(
             "[CASHAPP LINK](https://cash.app/$bloxlymarket)\n\n"
             "**WHEN PAYING, DO NOT PUT THE ITEM NAME.**\n"
             "➡️ **INSTEAD, PUT YOUR NAME, TICKET NUMBER, OR ROBLOX USERNAME**"
         ),
-        inline=False
-    )
-    embed.add_field(
-        name="WEBSITE STORE",
-        value="[BLOXLYMART STORE](https://payhip.com/BloxlyMarket)",
         inline=False
     )
     await ctx.send(embed=embed)
@@ -177,11 +183,11 @@ async def cbverify(ctx):
 @bot.command()
 async def cmds(ctx):
     cmds_list = [
-        "!gardenps - Get a private server link",
-        "!pslist - View all PS links and cooldowns",
-        "!prices - Show prices info",
+        "!gardenps - Get a private server link (Admin only)",
+        "!pslist - View all PS links and cooldowns (Admin only)",
+        "!prices - View prices message",
         "!payment - Show payment instructions",
-        "!cbverify - Candy Blossom verification steps",
+        "!cbverify - Candy Blossom verification steps (Admin only)",
         "!cmds - List all bot commands"
     ]
     await ctx.send("**Available Commands:**\n" + "\n".join(cmds_list))
