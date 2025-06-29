@@ -275,4 +275,39 @@ async def on_member_join(member):
         await asyncio.sleep(5)
         await msg.delete()
 
+@bot.event
+async def on_message(message):
+    # Prevent the bot from reacting to its own messages
+    if message.author == bot.user:
+        return
+
+    # Channel ID where reactions should occur
+    TARGET_CHANNEL_ID = 1378129031202865162
+
+    if message.channel.id == TARGET_CHANNEL_ID:
+        try:
+            await message.add_reaction("❤️")
+        except discord.Forbidden:
+            print("❗ Missing permission to add reactions.")
+        except discord.HTTPException as e:
+            print(f"❗ Failed to add reaction: {e}")
+
+    # Allow commands to still work
+    await bot.process_commands(message)
+@bot.event
+async def on_member_join(member):
+    # Channel ID where the bot sends the vouch message
+    WELCOME_CHANNEL_ID = 1378128360278065358
+
+    channel = bot.get_channel(WELCOME_CHANNEL_ID)
+    if channel:
+        try:
+            msg = await channel.send("✅ Check out our vouches")
+            await asyncio.sleep(1)
+            await msg.delete()
+        except discord.Forbidden:
+            print("❗ Missing permission to send or delete messages.")
+        except discord.HTTPException as e:
+            print(f"❗ Failed to send/delete welcome message: {e}")
+
 bot.run(TOKEN)
