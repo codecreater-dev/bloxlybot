@@ -83,13 +83,16 @@ async def gardenps(ctx):
     chosen = random.choice(available_links)
     used_links[chosen] = now
 
-    message = (
-        "✅ Join the Private Server\n"
-        "Click the link below or copy it manually:\n"
-        f"{chosen}\n"
-        f"🔗 [Join Server]({chosen})"
+    embed = discord.Embed(
+        title="✅ Join the Private Server",
+        description=(
+            "Click the link below or copy it manually:\n"
+            f"```{chosen}```\n"
+            f"🔗 [Join Server]({chosen})"
+        ),
+        color=0x2ecc71  # Green color
     )
-    await ctx.send(message)
+    await ctx.send(embed=embed)
 
 @bot.command()
 @admin_only()
@@ -130,7 +133,7 @@ async def payment(ctx):
         color=0xff0000
     )
     embed.add_field(
-        name="<:PayPal:1256771610895974461> PAYPAL LINKS",
+        name="<:paypal:1388958258559189137> PAYPAL LINKS",
         value=(
             "**WONDER:** [CLICK HERE](https://www.paypal.me/josephc2421)\n"
             "**LEMONADE:** [CLICK HERE](https://www.paypal.me/lllemonade)\n"
