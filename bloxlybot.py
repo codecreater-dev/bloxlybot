@@ -70,7 +70,7 @@ def admin_only():
         return False
     return commands.check(predicate)
 
-@@bot.command()
+@bot.command()
 @admin_only()
 async def gardenps(ctx):
     now = time.time()
