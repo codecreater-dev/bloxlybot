@@ -161,7 +161,6 @@ async def payment(ctx):
         inline=False
     )
 
-    embed.add_field(name="\u200b", value="---", inline=False)
 
     # Website Store
     embed.add_field(
