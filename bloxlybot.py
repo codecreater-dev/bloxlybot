@@ -118,7 +118,6 @@ async def prices(ctx):
         await ctx.send(message.content)
     except:
         await ctx.send("❌ Unable to fetch prices message.")
-
 @bot.command()
 async def payment(ctx):
     embed = discord.Embed(
@@ -134,7 +133,7 @@ async def payment(ctx):
     )
 
     embed.add_field(
-        name="<:paypal:1388958258559189137> PAYPAL LINKS",
+        name="__**━━ <:paypal:1388958258559189137> PAYPAL ━━**__",
         value=(
             "**WONDER:** [Click Here](https://www.paypal.me/josephc2421)\n"
             "**LEMONADE:** [Click Here](https://www.paypal.me/lllemonade)\n"
@@ -145,7 +144,7 @@ async def payment(ctx):
     )
 
     embed.add_field(
-        name="<:cashapp:1388957465474764950> CASHAPP",
+        name="__**━━ <:cashapp:1388957465474764950> CASHAPP ━━**__",
         value=(
             "**[CLICK HERE TO PAY VIA CASHAPP](https://cash.app/$bloxlymarket)**\n\n"
             "⚠️ **WHEN PAYING:**\n"
@@ -156,13 +155,13 @@ async def payment(ctx):
     )
 
     embed.add_field(
-        name="🛒 WEBSITE STORE",
+        name="__**━━ 🛒 WEBSITE STORE ━━**__",
         value="[BloxlyMart Store](https://payhip.com/BloxlyMarket)",
         inline=False
     )
 
     embed.add_field(
-        name="⚠️ FINAL WARNINGS",
+        name="__**━━ ⚠️ FINAL WARNINGS ━━**__",
         value=(
             "• Orders **will be delayed** if instructions aren't followed.\n"
             "• Use only approved payment methods.\n"
