@@ -84,12 +84,11 @@ async def gardenps(ctx):
     used_links[chosen] = now
 
     embed = discord.Embed(
-        title="✅ Join Private Server Link",
+        title="🔗 Join Private Server Link",
         description=f"[Click here to join the private server]({chosen})",
         color=0x00ff00
     )
     await ctx.send(embed=embed)
-    # Also send code block with link for easy copy/paste
     await ctx.send(f"```{chosen}```")
 
 @bot.command()
@@ -131,7 +130,7 @@ async def payment(ctx):
         color=0xff0000
     )
     embed.add_field(
-        name="<:paypal:1388958258559189137> PAYPAL LINKS",
+        name="<:PayPal:1256771610895974461> PAYPAL LINKS",
         value=(
             "**WONDER:** [CLICK HERE](https://www.paypal.me/josephc2421)\n"
             "**LEMONADE:** [CLICK HERE](https://www.paypal.me/lllemonade)\n"
@@ -142,15 +141,21 @@ async def payment(ctx):
     embed.add_field(
         name="<:cashapp:1388957465474764950> CASHAPP",
         value=(
-            "[CASHAPP LINK](https://cash.app/$bloxlymarket)\n\n"
-            "**WHEN PAYING, DO NOT PUT THE ITEM NAME.**\n"
-            "➡️ **INSTEAD, PUT YOUR NAME, TICKET NUMBER, OR ROBLOX USERNAME**"
+            "[CASHAPP LINK](https://cash.app/$bloxlymarket)"
         ),
         inline=False
     )
     embed.add_field(
         name="WEBSITE STORE",
         value="[BLOXLYMART STORE](https://payhip.com/BloxlyMarket)",
+        inline=False
+    )
+    embed.add_field(
+        name="IMPORTANT PAYMENT NOTE",
+        value=(
+            "**WHEN PAYING, DO NOT PUT THE ITEM NAME.**\n"
+            "➡️ **INSTEAD, PUT YOUR NAME, TICKET NUMBER, OR ROBLOX USERNAME**"
+        ),
         inline=False
     )
     await ctx.send(embed=embed)
