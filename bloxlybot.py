@@ -118,6 +118,7 @@ async def prices(ctx):
         await ctx.send(message.content)
     except:
         await ctx.send("❌ Unable to fetch prices message.")
+
 @bot.command()
 async def payment(ctx):
     embed = discord.Embed(
@@ -132,7 +133,6 @@ async def payment(ctx):
         color=0xff0000
     )
 
-    # PayPal
     embed.add_field(
         name="🅿️ PAYPAL LINKS",
         value=(
@@ -144,10 +144,9 @@ async def payment(ctx):
         inline=False
     )
 
-    # Slight spacer between PayPal and CashApp
-    embed.add_field(name="\u200b", value="\u200b", inline=False)
+    # Smaller spacer
+    embed.add_field(name="─", value="─", inline=False)
 
-    # CashApp
     embed.add_field(
         name="💵 CASHAPP",
         value=(
@@ -159,17 +158,15 @@ async def payment(ctx):
         inline=False
     )
 
-    # Slight spacer between CashApp and website
-    embed.add_field(name="\u200b", value="\u200b", inline=False)
+    # Smaller spacer
+    embed.add_field(name="─", value="─", inline=False)
 
-    # Website Store
     embed.add_field(
         name="🛒 WEBSITE STORE",
         value="[BloxlyMart Store](https://payhip.com/BloxlyMarket)",
         inline=False
     )
 
-    # Final Warnings
     embed.add_field(
         name="⚠️ FINAL WARNINGS",
         value=(
