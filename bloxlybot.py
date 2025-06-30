@@ -118,7 +118,6 @@ async def prices(ctx):
         await ctx.send(message.content)
     except:
         await ctx.send("❌ Unable to fetch prices message.")
-
 @bot.command()
 async def payment(ctx):
     embed = discord.Embed(
@@ -139,28 +138,28 @@ async def payment(ctx):
         value=(
             "**WONDER:** [Click Here](https://www.paypal.me/josephc2421)\n"
             "**LEMONADE:** [Click Here](https://www.paypal.me/lllemonade)\n"
-            "**TREE:** [Click Here](https://www.paypal.me/KevinNguyen72471)\n\n"
-            "📌 **DO NOT PUT ANYTHING IN THE PAYMENT NOTE!**"
+            "**TREE:** [Click Here](https://www.paypal.me/KevinNguyen72471)\n"
+            "⚠️ **DO NOT PUT ANYTHING IN THE PAYMENT NOTE!**"
         ),
         inline=False
     )
 
-    # Spacer (blank line)
+    # Slight spacer between PayPal and CashApp
     embed.add_field(name="\u200b", value="\u200b", inline=False)
 
     # CashApp
     embed.add_field(
         name="💵 CASHAPP",
         value=(
-            "[Click Here](https://cash.app/$bloxlymarket)\n\n"
-            "**WHEN PAYING:**\n"
+            "**[CLICK HERE TO PAY VIA CASHAPP](https://cash.app/$bloxlymarket)**\n\n"
+            "⚠️ **WHEN PAYING:**\n"
             "➡️ **DO NOT PUT ANYTHING IN THE NOTE**\n"
             "➡️ **ONLY PUT YOUR TOTAL AMOUNT**"
         ),
         inline=False
     )
 
-    # Spacer (blank line)
+    # Slight spacer between CashApp and website
     embed.add_field(name="\u200b", value="\u200b", inline=False)
 
     # Website Store
@@ -169,9 +168,6 @@ async def payment(ctx):
         value="[BloxlyMart Store](https://payhip.com/BloxlyMarket)",
         inline=False
     )
-
-    # Spacer (blank line)
-    embed.add_field(name="\u200b", value="\u200b", inline=False)
 
     # Final Warnings
     embed.add_field(
