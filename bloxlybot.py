@@ -122,45 +122,67 @@ async def prices(ctx):
 @bot.command()
 async def payment(ctx):
     embed = discord.Embed(
-        title="PAYMENT INFORMATION",
+        title="💳 PAYMENT INFORMATION",
         description=(
-            "**IMPORTANT NOTICE**\n\n"
-            "**ALL PAYMENTS MUST BE SENT AS 'FRIENDS & FAMILY'.**\n"
-            "**IF YOU SEND AS 'GOODS & SERVICES', YOUR ORDER WILL NOT BE FILLED. NO EXCEPTIONS.**\n\n"
-            "➡️ **AFTER PAYING, PING THE SELLER IN THIS CHANNEL.**\n"
-            "**PLEASE BE PATIENT** while your order is processed."
+            "**📢 IMPORTANT NOTICE**\n"
+            "All payments **must** be sent as **'Friends & Family'**.\n"
+            "❌ If you send it as **'Goods & Services'**, your order **will not** be filled — **no exceptions**.\n\n"
+            "➡️ After paying, **ping your seller in this channel**.\n"
+            "Please be patient while your order is processed.\n\n"
+            "---"
         ),
         color=0xff0000
     )
+
+    # PayPal
     embed.add_field(
-        name="<:paypal:1388958258559189137> PAYPAL LINKS",
+        name="🅿️ PAYPAL LINKS",
         value=(
-            "**WONDER:** [CLICK HERE](https://www.paypal.me/josephc2421)\n"
-            "**LEMONADE:** [CLICK HERE](https://www.paypal.me/lllemonade)\n"
-            "**TREE:** [CLICK HERE](https://www.paypal.me/KevinNguyen72471)"
+            "**WONDER:** [Click Here](https://www.paypal.me/josephc2421)\n"
+            "**LEMONADE:** [Click Here](https://www.paypal.me/lllemonade)\n"
+            "**TREE:** [Click Here](https://www.paypal.me/KevinNguyen72471)\n\n"
+            "📌 **DO NOT PUT ANYTHING IN THE PAYMENT NOTE!**"
         ),
         inline=False
     )
+
+    # Spacer
+    embed.add_field(name="\u200b", value="---", inline=False)
+
+    # CashApp
     embed.add_field(
-        name="<:cashapp:1388957465474764950> CASHAPP",
+        name="💵 CASHAPP",
         value=(
-            "[CASHAPP LINK](https://cash.app/$bloxlymarket)"
+            "[Click Here](https://cash.app/$bloxlymarket)\n\n"
+            "**WHEN PAYING:**\n"
+            "➡️ **DO NOT PUT ANYTHING IN THE NOTE**\n"
+            "➡️ **ONLY PUT YOUR TOTAL AMOUNT**"
         ),
         inline=False
     )
+
+    embed.add_field(name="\u200b", value="---", inline=False)
+
+    # Website Store
     embed.add_field(
-        name="WEBSITE STORE",
-        value="[BLOXLYMART STORE](https://payhip.com/BloxlyMarket)",
+        name="🛒 WEBSITE STORE",
+        value="[BloxlyMart Store](https://payhip.com/BloxlyMarket)",
         inline=False
     )
+
+    # Final Warnings
     embed.add_field(
-        name="IMPORTANT PAYMENT NOTE",
+        name="⚠️ FINAL WARNINGS",
         value=(
-            "**WHEN PAYING, DO NOT PUT THE ITEM NAME.**\n"
-            "➡️ **INSTEAD, PUT YOUR NAME, TICKET NUMBER, OR ROBLOX USERNAME**"
+            "• Orders WILL be delayed if instructions aren't followed.\n"
+            "• Use only approved payment methods.\n"
+            "• **Do NOT use Goods & Services.**\n"
+            "• Include NO sensitive info in payment notes.\n"
+            "• Double check seller tags before pinging."
         ),
         inline=False
     )
+
     await ctx.send(embed=embed)
 
 @bot.command()
