@@ -31,19 +31,12 @@ REFRESH_TIME = 300  # 5 minutes
 
 VOUCHES_CHANNEL_ID = 1378129031202865162
 ORDER_CHANNEL_ID = 1378128360278065358
-PRICES_MESSAGE_ID = 1383300514485108787
 PRICES_CHANNEL_ID = 1379768871191318548
-
-guild_invites = {}
-inviter_of = {}
+PRICES_MESSAGE_ID = 1383300514485108787
 
 @bot.event
 async def on_ready():
     print(f'✅ Bot is online as {bot.user} (ID: {bot.user.id})')
-    for guild in bot.guilds:
-        invites = await guild.invites()
-        guild_invites[guild.id] = invites
-    print('✅ Cached invites for all guilds.')
     bot.loop.create_task(clean_used_links())
 
 @bot.event
@@ -52,7 +45,7 @@ async def on_member_join(member):
     vouch_channel = bot.get_channel(VOUCHES_CHANNEL_ID)
 
     if order_channel:
-        msg = await order_channel.send(f"🏍️ {member.mention} Buy Pets/Request Our Services Here! 🏍️")
+        msg = await order_channel.send(f"🛍️ {member.mention} Buy Pets/Request Our Services Here! 🛍️")
         await asyncio.sleep(5)
         await msg.delete()
 
@@ -89,8 +82,8 @@ async def gardenps(ctx):
 
     chosen = random.choice(available_links)
     used_links[chosen] = now
-    embed = discord.Embed(title="Join Private Server Link", description=f"[Click to Join Server]({chosen})", color=0x00ff00)
-    await ctx.send(embed=embed)
+    await ctx.send(f"{chosen}")
+    await ctx.send("✅ Join the Server!")
 
 @bot.command()
 @admin_only()
@@ -108,14 +101,14 @@ async def pslist(ctx):
 @bot.command()
 async def prices(ctx):
     channel = bot.get_channel(PRICES_CHANNEL_ID)
-    if channel:
-        try:
-            message = await channel.fetch_message(PRICES_MESSAGE_ID)
-            await ctx.send(message.content)
-        except:
-            await ctx.send("❌ Unable to fetch prices message.")
-    else:
+    if not channel:
         await ctx.send("❌ Could not find the prices channel.")
+        return
+    try:
+        message = await channel.fetch_message(PRICES_MESSAGE_ID)
+        await ctx.send(message.content)
+    except:
+        await ctx.send("❌ Unable to fetch prices message.")
 
 @bot.command()
 async def payment(ctx):
@@ -178,11 +171,11 @@ async def cbverify(ctx):
 @bot.command()
 async def cmds(ctx):
     cmds_list = [
-        "!gardenps - Get a private server link",
-        "!pslist - View all PS links and cooldowns",
-        "!prices - Link to prices message",
+        "!gardenps - Get a private server link (Admin only)",
+        "!pslist - View all PS links and cooldowns (Admin only)",
+        "!prices - Fetch prices message",
         "!payment - Show payment instructions",
-        "!cbverify - Candy Blossom verification steps",
+        "!cbverify - Candy Blossom verification steps (Admin only)",
         "!cmds - List all bot commands"
     ]
     await ctx.send("**Available Commands:**\n" + "\n".join(cmds_list))
