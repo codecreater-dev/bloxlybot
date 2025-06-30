@@ -138,7 +138,7 @@ async def payment(ctx):
         value=(
             "**WONDER:** [Click Here](https://www.paypal.me/josephc2421)\n"
             "**LEMONADE:** [Click Here](https://www.paypal.me/lllemonade)\n"
-            "**TREE:** [Click Here](https://www.paypal.me/KevinNguyen72471)\n"
+            "**TREE:** [Click Here](https://www.paypal.me/KevinNguyen72471)\n\n"
             "⚠️ **DO NOT PUT ANYTHING IN THE PAYMENT NOTE!**"
         ),
         inline=False
@@ -147,7 +147,7 @@ async def payment(ctx):
     embed.add_field(
         name="<:cashapp:1388957465474764950> CASHAPP",
         value=(
-            "**[CLICK HERE TO PAY VIA CASHAPP](https://cash.app/$bloxlymarket)**\n"
+            "**[CLICK HERE TO PAY VIA CASHAPP](https://cash.app/$bloxlymarket)**\n\n"
             "⚠️ **WHEN PAYING:**\n"
             "➡️ **DO NOT PUT ANYTHING IN THE NOTE**\n"
             "➡️ **ONLY PUT YOUR TOTAL AMOUNT**"
