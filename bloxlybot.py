@@ -87,8 +87,7 @@ async def gardenps(ctx):
         "✅ Join the Private Server\n"
         "Click the link below or copy it manually:\n"
         f"{chosen}\n"
-        "🔗 [Click Here to Join]({chosen})\n"
-        "Join Server"
+        f"🔗 [Join Server]({chosen})"
     )
     await ctx.send(message)
 
