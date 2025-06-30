@@ -70,7 +70,7 @@ def admin_only():
         return False
     return commands.check(predicate)
 
-@bot.command()
+@@bot.command()
 @admin_only()
 async def gardenps(ctx):
     now = time.time()
@@ -83,12 +83,8 @@ async def gardenps(ctx):
     chosen = random.choice(available_links)
     used_links[chosen] = now
 
-    embed = discord.Embed(
-        title="🔗 Join Private Server Link",
-        description=f"[Click Here to Join]({chosen})\n*(You can also copy and paste the link above)*",
-        color=0x00ff99
-    )
-    await ctx.send(embed=embed)
+    await ctx.send("🔗 Join Private Server Link:")
+    await ctx.send(f"```{chosen}```")
 
 @bot.command()
 @admin_only()
