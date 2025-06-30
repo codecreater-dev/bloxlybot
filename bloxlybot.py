@@ -134,7 +134,7 @@ async def payment(ctx):
     )
 
     embed.add_field(
-        name="🅿️ PAYPAL LINKS",
+        name="<:paypal:1388958258559189137> PAYPAL LINKS",
         value=(
             "**WONDER:** [Click Here](https://www.paypal.me/josephc2421)\n"
             "**LEMONADE:** [Click Here](https://www.paypal.me/lllemonade)\n"
@@ -144,22 +144,16 @@ async def payment(ctx):
         inline=False
     )
 
-    # Smaller spacer
-    embed.add_field(name="─", value="─", inline=False)
-
     embed.add_field(
-        name="💵 CASHAPP",
+        name="<:cashapp:1388957465474764950> CASHAPP",
         value=(
-            "**[CLICK HERE TO PAY VIA CASHAPP](https://cash.app/$bloxlymarket)**\n\n"
+            "**[CLICK HERE TO PAY VIA CASHAPP](https://cash.app/$bloxlymarket)**\n"
             "⚠️ **WHEN PAYING:**\n"
             "➡️ **DO NOT PUT ANYTHING IN THE NOTE**\n"
             "➡️ **ONLY PUT YOUR TOTAL AMOUNT**"
         ),
         inline=False
     )
-
-    # Smaller spacer
-    embed.add_field(name="─", value="─", inline=False)
 
     embed.add_field(
         name="🛒 WEBSITE STORE",
