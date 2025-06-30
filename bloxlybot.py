@@ -128,8 +128,7 @@ async def payment(ctx):
             "All payments **must** be sent as **'Friends & Family'**.\n"
             "❌ If you send it as **'Goods & Services'**, your order **will not** be filled — **no exceptions**.\n\n"
             "➡️ After paying, **ping your seller in this channel**.\n"
-            "Please be patient while your order is processed.\n\n"
-            "---"
+            "Please be patient while your order is processed."
         ),
         color=0xff0000
     )
@@ -146,8 +145,8 @@ async def payment(ctx):
         inline=False
     )
 
-    # Spacer
-    embed.add_field(name="\u200b", value="---", inline=False)
+    # Spacer (blank line)
+    embed.add_field(name="\u200b", value="\u200b", inline=False)
 
     # CashApp
     embed.add_field(
@@ -161,6 +160,8 @@ async def payment(ctx):
         inline=False
     )
 
+    # Spacer (blank line)
+    embed.add_field(name="\u200b", value="\u200b", inline=False)
 
     # Website Store
     embed.add_field(
@@ -169,15 +170,18 @@ async def payment(ctx):
         inline=False
     )
 
+    # Spacer (blank line)
+    embed.add_field(name="\u200b", value="\u200b", inline=False)
+
     # Final Warnings
     embed.add_field(
         name="⚠️ FINAL WARNINGS",
         value=(
-            "• Orders WILL be delayed if instructions aren't followed.\n"
+            "• Orders **will be delayed** if instructions aren't followed.\n"
             "• Use only approved payment methods.\n"
-            "• **Do NOT use Goods & Services.**\n"
-            "• Include NO sensitive info in payment notes.\n"
-            "• Double check seller tags before pinging."
+            "• **NEVER use Goods & Services.**\n"
+            "• Do **not** include item names or sensitive info in payment notes.\n"
+            "• Make sure to tag the correct seller."
         ),
         inline=False
     )
