@@ -136,10 +136,10 @@ async def payment(ctx):
     embed.add_field(
         name="__**━━ <:paypal:1388958258559189137> PAYPAL ━━**__",
         value=(
+            "⚠️ **DO NOT PUT ANYTHING IN THE PAYMENT NOTE!**\n\n"
             "**WONDER:** **[Click Here](https://www.paypal.me/josephc2421)**\n"
             "**LEMONADE:** **[Click Here](https://www.paypal.me/lllemonade)**\n"
-            "**TREE:** **[Click Here](https://www.paypal.me/KevinNguyen72471)**\n\n"
-            "⚠️ **DO NOT PUT ANYTHING IN THE PAYMENT NOTE!**\n\u200b"
+            "**TREE:** **[Click Here](https://www.paypal.me/KevinNguyen72471)**\n\u200b"
         ),
         inline=False
     )
@@ -147,7 +147,7 @@ async def payment(ctx):
     embed.add_field(
         name="__**━━ <:cashapp:1388957465474764950> CASHAPP ━━**__",
         value=(
-            "**⚠️ WHEN PAYING:**\n"
+            "⚠️ **WHEN PAYING:**\n"
             "➡️ **DO NOT PUT ANYTHING IN THE NOTE**\n"
             "➡️ **ONLY PUT YOUR TOTAL AMOUNT**\n\n"
             "**[CLICK HERE TO PAY VIA CASHAPP](https://cash.app/$bloxlymarket)**\n\u200b"
@@ -165,7 +165,6 @@ async def payment(ctx):
     )
 
     await ctx.send(embed=embed)
-
 
 @bot.command()
 @admin_only()
