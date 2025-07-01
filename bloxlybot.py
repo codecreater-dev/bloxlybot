@@ -138,7 +138,7 @@ async def payment(ctx):
             "**WONDER:** [Click Here](https://www.paypal.me/josephc2421)\n"
             "**LEMONADE:** [Click Here](https://www.paypal.me/lllemonade)\n"
             "**TREE:** [Click Here](https://www.paypal.me/KevinNguyen72471)\n\n"
-            "⚠️ **DO NOT PUT ANYTHING IN THE PAYMENT NOTE!**"
+            "⚠️ **DO NOT PUT ANYTHING IN THE PAYMENT NOTE!**\n\u200b"
         ),
         inline=False
     )
@@ -149,25 +149,16 @@ async def payment(ctx):
             "**[CLICK HERE TO PAY VIA CASHAPP](https://cash.app/$bloxlymarket)**\n\n"
             "⚠️ **WHEN PAYING:**\n"
             "➡️ **DO NOT PUT ANYTHING IN THE NOTE**\n"
-            "➡️ **ONLY PUT YOUR TOTAL AMOUNT**"
+            "➡️ **ONLY PUT YOUR TOTAL AMOUNT**\n\u200b"
         ),
         inline=False
     )
 
     embed.add_field(
         name="__**━━ 🛒 WEBSITE STORE ━━**__",
-        value="[BloxlyMart Store](https://payhip.com/BloxlyMarket)",
-        inline=False
-    )
-
-    embed.add_field(
-        name="__**━━ ⚠️ FINAL WARNINGS ━━**__",
         value=(
-            "• Orders **will be delayed** if instructions aren't followed.\n"
-            "• Use only approved payment methods.\n"
-            "• **NEVER use Goods & Services.**\n"
-            "• Do **not** include item names or sensitive info in payment notes.\n"
-            "• Make sure to tag the correct seller."
+            "[BloxlyMart Store](https://payhip.com/BloxlyMarket)\n"
+            "⚠️ **ONLY USE THE WEBSITE IF YOU DON'T HAVE OTHER PAYMENT OPTIONS**\n\u200b"
         ),
         inline=False
     )
