@@ -1,36 +1,22 @@
-import io
 import os
 import discord
 from discord.ext import commands
 import random
 import asyncio
 import time
-import datetime
-import re
-# Bot token from environment variable
+
 TOKEN = os.getenv("TOKEN")
+
 if not TOKEN:
     print("❌ ERROR: Bot token not found in environment variables.")
-    print("Please set the TOKEN environment variable with your Discord bot token.")
     exit(1)
-# Bot setup with intents
+
 intents = discord.Intents.default()
 intents.members = True
 intents.message_content = True
+
 bot = commands.Bot(command_prefix='!', intents=intents)
-# ============================================================================
-# CONFIGURATION - Replace these IDs with your actual Discord channel/category IDs
-# ============================================================================
-# Ticket System Configuration
-TICKET_CATEGORY_ID = 1378491378518200394      # Category where tickets will be created
-ARCHIVE_CHANNEL_ID = 1386706251030855740      # Channel where ticket transcripts are sent
-SETUP_CHANNEL_ID = 1378128360278065358        # Channel where you'll run !setup
-# Other Channel IDs
-VOUCHES_CHANNEL_ID = 1378129031202865162      # Channel where vouches are posted
-ORDER_CHANNEL_ID = 1378128360278065358        # Channel for order notifications
-PRICES_CHANNEL_ID = 1379768871191318548      # Channel containing prices message
-PRICES_MESSAGE_ID = 1394163381442969630      # Specific message ID for prices
-# Private Server Links (Roblox)
+
 PRIVATE_SERVER_LINKS = [
     "https://www.roblox.com/share?code=424aed961ebc7b408314f988ab972c83&type=Server",
     "https://www.roblox.com/share?code=069cfe93de249e43b7418a5f5a2b6e47&type=Server",
@@ -39,392 +25,204 @@ PRIVATE_SERVER_LINKS = [
     "https://www.roblox.com/share?code=c666e696254f4c46bcdb611068df3a21&type=Server",
     "https://www.roblox.com/share?code=7078cd67eca6cb409d3085592ddc8115&type=Server",
 ]
-# Timing Configuration
-REFRESH_TIME = 300  # 5 minutes for private server links
-MESSAGE_DELETE_DELAY = 5  # 5 seconds for auto-delete messages
-# Global variables
+
 used_links = {}
-# ============================================================================
-# ADMIN PERMISSION DECORATOR
-# ============================================================================
+REFRESH_TIME = 300  # 5 minutes
+
+VOUCHES_CHANNEL_ID = 1378129031202865162
+ORDER_CHANNEL_ID = 1378128360278065358
+PRICES_CHANNEL_ID = 1379768871191318548
+PRICES_MESSAGE_ID = 1383300514485108787
+
+@bot.event
+async def on_ready():
+    print(f'✅ Bot is online as {bot.user} (ID: {bot.user.id})')
+    bot.loop.create_task(clean_used_links())
+
+@bot.event
+async def on_member_join(member):
+    order_channel = bot.get_channel(ORDER_CHANNEL_ID)
+    vouch_channel = bot.get_channel(VOUCHES_CHANNEL_ID)
+
+    if order_channel:
+        msg = await order_channel.send(f"🛍️ {member.mention} Buy Pets/Request Our Services Here! 🛍️")
+        await asyncio.sleep(5)
+        await msg.delete()
+
+    if vouch_channel:
+        msg = await vouch_channel.send(f"🎉 {member.mention} Check Out Our Reputable Vouches! 🎉")
+        await asyncio.sleep(5)
+        await msg.delete()
+
+@bot.event
+async def on_message(message):
+    if message.channel.id == VOUCHES_CHANNEL_ID and not message.author.bot:
+        await message.add_reaction("❤️")
+    await bot.process_commands(message)
+
 def admin_only():
-    """Decorator that allows only admins to use commands, except for 'payment' and 'prices'"""
     async def predicate(ctx):
-        # Allow everyone to use payment and prices commands
         if ctx.command.name in ["payment", "prices"]:
             return True
-        # Check if user has admin permissions
         if ctx.author.guild_permissions.administrator:
             return True
         await ctx.send("❌ You don't have access to this command.")
         return False
     return commands.check(predicate)
-# ============================================================================
-# TICKET SYSTEM CLASSES
-# ============================================================================
-class TicketModal(discord.ui.Modal, title="Create Ticket"):
-    """Modal form that appears when user selects ticket type"""
-    
-    def __init__(self, ticket_type):
-        super().__init__()
-        self.ticket_type = ticket_type
-        
-        # Set different input fields based on ticket type
-        if ticket_type == "Support":
-            self.product_service = discord.ui.TextInput(
-                label="Support",
-                placeholder="For support or middleman",
-                required=True,
-                max_length=100
-            )
-        else:  # Shop ticket
-            self.product_service = discord.ui.TextInput(
-                label="Product/Service Request",
-                placeholder="Describe what you need (e.g., logo design, website, etc.)",
-                required=True,
-                max_length=100
-            )
-        
-        # Add the input field to the modal
-        self.add_item(self.product_service)
-        
-        # Payment option input field - now optional
-        self.payment_option = discord.ui.TextInput(
-            label="Payment Option (Optional)",
-            placeholder="Enter your preferred payment method",
-            required=False,
-            max_length=100
-        )
-        self.add_item(self.payment_option)
-        
-        # Verification info - now required
-        self.verification_info = discord.ui.TextInput(
-            label="Verification Info",
-            placeholder="Please provide verification details",
-            required=True,
-            max_length=200
-        )
-        self.add_item(self.verification_info)
-   async def on_submit(self, interaction: discord.Interaction):
-    guild = interaction.guild
-    category = discord.utils.get(guild.categories, id=TICKET_CATEGORY_ID)
-    if not category:
-        return await interaction.response.send_message("❌ Ticket category not found.", ephemeral=True)
 
-    name = self.reason.value.lower().replace(" ", "-")
-    ticket_channel = await guild.create_text_channel(name=name[:20], category=category)
-
-    await ticket_channel.set_permissions(guild.default_role, view_channel=False)
-    await ticket_channel.set_permissions(interaction.user, view_channel=True, send_messages=True)
-    for member in guild.members:
-        if member.guild_permissions.administrator:
-            await ticket_channel.set_permissions(member, view_channel=True)
-
-    # Send ticket summary embed
-    embed = discord.Embed(title="📩 Ticket Created", description=f"**Opened by:** {interaction.user.mention}", color=0x00ff90)
-    embed.add_field(name="Reason", value=self.reason.value, inline=False)
-    embed.add_field(name="Payment", value=self.payment.value or "N/A", inline=True)
-    embed.add_field(name="Verification", value=self.verify.value or "N/A", inline=True)
-    await ticket_channel.send(embed=embed)
-
-    # Send instructions and control buttons immediately
-    await ticket_channel.send(
-        "**# Use `!prices` to check prices.**\n\n"
-        "**# Use `!payment` for payment info.**"
-    )
-    await ticket_channel.send(
-        f"{interaction.user.mention} — please follow the instructions above or ping a seller.",
-        view=TicketControls()
-    )
-
-    # ✅ Respond to the modal properly — redirects user to their ticket
-    await interaction.response.send_message(
-        f"✅ Your ticket has been created: {ticket_channel.mention}", ephemeral=True
-    )
-
-    # ✅ Immediately reset the dropdown menu for others
-    try:
-        original_message = interaction.message
-        await original_message.edit(view=TicketDropdownView())
-    except Exception:
-        pass
-
-# ============================================================================
-# BACKGROUND TASKS
-# ============================================================================
-async def clean_used_links():
-    """Background task that cleans expired private server links every minute"""
-    while True:
-        try:
-            now = time.time()
-            # Remove expired links
-            for link in list(used_links.keys()):
-                if now - used_links[link] > REFRESH_TIME:
-                    del used_links[link]
-            await asyncio.sleep(60)  # Check every minute
-        except Exception as e:
-            print(f"❌ Error in clean_used_links: {e}")
-            await asyncio.sleep(60)
-# ============================================================================
-# BOT COMMANDS
-# ============================================================================
-@bot.command(name='setup')
+@bot.command()
 @admin_only()
-async def setup_ticket_system(ctx):
-    """Sets up the ticket system with dropdown menu"""
-    try:
-        # Only allow in the setup channel
-        if ctx.channel.id != SETUP_CHANNEL_ID:
-            await ctx.send("❌ This command can only be used in the setup channel.")
-            return
-        # Create the ticket system embed
-        embed = discord.Embed(
-            title="🎫 Ticket System",
-            description="Select a ticket type below to get started:",
-            color=0x00ff90
-        )
-        embed.add_field(
-            name="🛒 Shop",
-            value="For purchasing products or services",
-            inline=True
-        )
-        embed.add_field(
-            name="🛠️ Support",
-            value="For technical support or help",
-            inline=True
-        )
-        embed.set_footer(text="Click the dropdown below to create a ticket")
-        # Send the embed with the dropdown view
-        await ctx.send(embed=embed, view=TicketDropdownView())
-        
-        # Delete the setup command
-        await ctx.message.delete()
-        
-    except Exception as e:
-        print(f"❌ Error setting up ticket system: {e}")
-        await ctx.send(f"❌ Error setting up ticket system: {str(e)}")
-@bot.command(name='prices')
-async def show_prices(ctx):
-    """Shows current prices (available to everyone)"""
-    try:
-        # Try to get the prices message from the specified channel
-        prices_channel = bot.get_channel(PRICES_CHANNEL_ID)
-        if prices_channel:
-            try:
-                prices_message = await prices_channel.fetch_message(PRICES_MESSAGE_ID)
-                if prices_message:
-                    # Forward the prices message content
-                    embed = discord.Embed(
-                        title="💰 Current Prices",
-                        description=prices_message.content,
-                        color=0x00ff90
-                    )
-                    await ctx.send(embed=embed)
-                    return
-            except discord.NotFound:
-                pass
-        
-        # Fallback prices if message not found
-        embed = discord.Embed(
-            title="💰 Current Prices",
-            description="Please contact an admin for current pricing information.",
-            color=0x00ff90
-        )
-        await ctx.send(embed=embed)
-        
-    except Exception as e:
-        print(f"❌ Error showing prices: {e}")
-        await ctx.send("❌ Error retrieving prices. Please try again later.")
-@bot.command(name='payment')
-async def show_payment_info(ctx):
-    """Shows payment information (available to everyone)"""
-    try:
-        embed = discord.Embed(
-            title="💳 Payment Information",
-            description="We accept the following payment methods:",
-            color=0x00ff90
-        )
-        embed.add_field(
-            name="PayPal",
-            value="Secure online payments",
-            inline=True
-        )
-        embed.add_field(
-            name="CashApp",
-            value="Quick mobile payments",
-            inline=True
-        )
-        embed.set_footer(text="Please specify your preferred payment method when creating a ticket")
-        
-        await ctx.send(embed=embed)
-        
-    except Exception as e:
-        print(f"❌ Error showing payment info: {e}")
-        await ctx.send("❌ Error retrieving payment information. Please try again later.")
-@bot.command(name='ps')
-@admin_only()
-async def get_private_server(ctx):
-    """Provides a private server link (admin only)"""
-    try:
-        # Find an unused link or use the oldest used one
-        now = time.time()
-        available_links = [link for link in PRIVATE_SERVER_LINKS if link not in used_links or now - used_links[link] > REFRESH_TIME]
-        
-        if available_links:
-            selected_link = random.choice(available_links)
-        else:
-            # All links used recently, pick the oldest one
-            oldest_link = min(used_links.keys(), key=lambda x: used_links[x])
-            selected_link = oldest_link
-        
-        # Mark link as used
-        used_links[selected_link] = now
-        
-        # Send the link
-        embed = discord.Embed(
-            title="🎮 Private Server Link",
-            description=f"[Click here to join]({selected_link})",
-            color=0x00ff90
-        )
-        embed.set_footer(text="Link will refresh in 5 minutes")
-        
-        message = await ctx.send(embed=embed)
-        
-        # Delete the message after the specified delay
-        await asyncio.sleep(MESSAGE_DELETE_DELAY)
-        await message.delete()
-        
-    except Exception as e:
-        print(f"❌ Error getting private server link: {e}")
-        await ctx.send("❌ Error retrieving private server link. Please try again later.")
+async def gardenps(ctx):
+    now = time.time()
+    available_links = [link for link in PRIVATE_SERVER_LINKS if link not in used_links or now - used_links[link] > REFRESH_TIME]
 
-@bot.command(name='vouch')
-@admin_only()
-async def add_vouch(ctx, member: discord.Member, *, vouch_text):
-    """Adds a vouch for a member (admin only)"""
-    try:
-        vouches_channel = bot.get_channel(VOUCHES_CHANNEL_ID)
-        if not vouches_channel:
-            await ctx.send("❌ Vouches channel not found.")
-            return
-        
-        embed = discord.Embed(
-            title="✅ New Vouch",
-            description=vouch_text,
-            color=0x00ff90,
-            timestamp=datetime.datetime.now()
-        )
-        embed.set_author(
-            name=member.display_name,
-            icon_url=member.avatar.url if member.avatar else member.default_avatar.url
-        )
-        embed.set_footer(text=f"Vouched by {ctx.author.display_name}")
-        
-        await vouches_channel.send(embed=embed)
-        await ctx.send(f"✅ Vouch added for {member.mention}")
-        
-    except Exception as e:
-        print(f"❌ Error adding vouch: {e}")
-        await ctx.send("❌ Error adding vouch. Please try again later.")
+    if not available_links:
+        await ctx.send("⏳ All private server links are in use. Please try again shortly.")
+        return
 
-@bot.command(name="close")
-async def manual_close(ctx):
-    """Allows anyone to close their ticket manually using a command"""
-    channel = ctx.channel
-    if not channel.name.startswith("closed"):
-        await channel.edit(name=f"closed-{channel.name}")
-    
-    # Remove all non-admin users from viewing the channel
-    for member in channel.members:
-        if not member.guild_permissions.administrator and member != ctx.guild.me:
-            await channel.set_permissions(member, view_channel=False)
+    chosen = random.choice(available_links)
+    used_links[chosen] = now
 
     embed = discord.Embed(
-        title="🔒 Ticket Closed",
-        description=f"Ticket closed by {ctx.author.mention}",
+        title="✅ Join the Private Server",
+        description=(
+            "Click the link below or copy it manually:\n"
+            f"```{chosen}```\n"
+            f"🔗 [Join Server]({chosen})"
+        ),
+        color=0x2ecc71  # Green color
+    )
+    await ctx.send(embed=embed)
+
+@bot.command()
+@admin_only()
+async def pslist(ctx):
+    now = time.time()
+    lines = []
+    for link in PRIVATE_SERVER_LINKS:
+        if link in used_links:
+            time_left = max(0, REFRESH_TIME - (now - used_links[link]))
+            lines.append(f"❌ {link} (Refresh in {int(time_left)}s)")
+        else:
+            lines.append(f"✅ {link} (Available)")
+    await ctx.send("\n".join(lines))
+
+@bot.command()
+async def prices(ctx):
+    channel = bot.get_channel(PRICES_CHANNEL_ID)
+    if not channel:
+        await ctx.send("❌ Could not find the prices channel.")
+        return
+    try:
+        message = await channel.fetch_message(PRICES_MESSAGE_ID)
+        await ctx.send(message.content)
+    except:
+        await ctx.send("❌ Unable to fetch prices message.")
+
+@bot.command()
+async def payment(ctx):
+    embed = discord.Embed(
+        title="💳 PAYMENT INFORMATION",
+        description=(
+            "**📢 IMPORTANT NOTICE**\n"
+            "All payments **must** be sent as **'Friends & Family'**.\n"
+            "❌ If you send it as **'Goods & Services'**, your order **will not** be filled — **no exceptions**.\n\n"
+            "➡️ After paying, **ping your seller in this channel**.\n"
+            "Please be patient while your order is processed.\n\n"
+            "---"
+        ),
         color=0xff0000
     )
-    await ctx.send(embed=embed, view=ClosedTicketView())
 
-@bot.command(name="delete")
-@commands.has_permissions(administrator=True)
-async def manual_delete(ctx):
-    """Admin-only: deletes ticket and saves transcript"""
-    try:
-        channel = ctx.channel
+    # PayPal
+    embed.add_field(
+        name="🅿️ PAYPAL LINKS",
+        value=(
+            "**WONDER:** [Click Here](https://www.paypal.me/josephc2421)\n"
+            "**LEMONADE:** [Click Here](https://www.paypal.me/lllemonade)\n"
+            "**TREE:** [Click Here](https://www.paypal.me/KevinNguyen72471)\n\n"
+            "📌 **DO NOT PUT ANYTHING IN THE PAYMENT NOTE!**"
+        ),
+        inline=False
+    )
 
-        # Create transcript
-        transcript = f"Transcript - {channel.name}\n" + "=" * 50 + "\n\n"
-        async for msg in channel.history(limit=None, oldest_first=True):
-            ts = msg.created_at.strftime('%Y-%m-%d %H:%M:%S')
-            transcript += f"[{ts}] {msg.author.display_name}: {msg.content}\n"
+    # Spacer
+    embed.add_field(name="\u200b", value="---", inline=False)
 
-        archive = ctx.guild.get_channel(ARCHIVE_CHANNEL_ID)
-        if archive:
-            file = discord.File(io.StringIO(transcript), filename=f"{channel.name}.txt")
-            embed = discord.Embed(title="📄 Ticket Transcript", description=f"From `{channel.name}`", color=0x00ff90)
-            await archive.send(embed=embed, file=file)
+    # CashApp
+    embed.add_field(
+        name="💵 CASHAPP",
+        value=(
+            "[Click Here](https://cash.app/$bloxlymarket)\n\n"
+            "**WHEN PAYING:**\n"
+            "➡️ **DO NOT PUT ANYTHING IN THE NOTE**\n"
+            "➡️ **ONLY PUT YOUR TOTAL AMOUNT**"
+        ),
+        inline=False
+    )
 
-        await ctx.send("🗑️ Deleting ticket...")
-        await asyncio.sleep(3)
-        await channel.delete()
+    embed.add_field(name="\u200b", value="---", inline=False)
 
-    except Exception as e:
-        await ctx.send(f"❌ Failed to delete ticket: {e}")
+    # Website Store
+    embed.add_field(
+        name="🛒 WEBSITE STORE",
+        value="[BloxlyMart Store](https://payhip.com/BloxlyMarket)",
+        inline=False
+    )
 
-# ============================================================================
-# BOT EVENTS
-# ============================================================================
-@bot.event
-async def on_ready():
-    """Event triggered when bot is ready"""
-    print(f"✅ Bot is ready! Logged in as {bot.user}")
-    print(f"Bot ID: {bot.user.id}")
-    print(f"Guild count: {len(bot.guilds)}")
-    
-    # Add persistent views for ticket system
-    bot.add_view(TicketDropdownView())
-    bot.add_view(TicketControls())
-    bot.add_view(ClosedTicketView())
-    
-    # Start background task
-    bot.loop.create_task(clean_used_links())
-    
-    # Sync slash commands if needed
-    try:
-        await bot.tree.sync()
-        print("✅ Slash commands synced successfully")
-    except Exception as e:
-        print(f"❌ Failed to sync slash commands: {e}")
-@bot.event
-async def on_command_error(ctx, error):
-    """Global error handler for commands"""
-    if isinstance(error, commands.CheckFailure):
-        # This is handled by the admin_only decorator
-        return
-    elif isinstance(error, commands.CommandNotFound):
-        return  # Ignore unknown commands
-    elif isinstance(error, commands.MissingRequiredArgument):
-        await ctx.send(f"❌ Missing required argument: {error.param.name}")
-    elif isinstance(error, commands.BadArgument):
-        await ctx.send(f"❌ Invalid argument: {str(error)}")
-    else:
-        print(f"❌ Unexpected error in command {ctx.command}: {error}")
-        await ctx.send("❌ An unexpected error occurred. Please try again later.")
-@bot.event
-async def on_error(event, *args, **kwargs):
-    """Global error handler for events"""
-    import traceback
-    print(f"❌ Error in event {event}:")
-    print(traceback.format_exc())
-# ============================================================================
-# MAIN EXECUTION
-# ============================================================================
-if __name__ == "__main__":
-    # Run the bot
-    try:
-        bot.run(TOKEN)
-    except KeyboardInterrupt:
-        print("\n🛑 Bot shutdown requested by user")
-    except Exception as e:
-        print(f"❌ Fatal error: {e}")
+    # Final Warnings
+    embed.add_field(
+        name="⚠️ FINAL WARNINGS",
+        value=(
+            "• Orders WILL be delayed if instructions aren't followed.\n"
+            "• Use only approved payment methods.\n"
+            "• **Do NOT use Goods & Services.**\n"
+            "• Include NO sensitive info in payment notes.\n"
+            "• Double check seller tags before pinging."
+        ),
+        inline=False
+    )
+
+    await ctx.send(embed=embed)
+
+@bot.command()
+@admin_only()
+async def cbverify(ctx):
+    embed = discord.Embed(
+        title="CANDY BLOSSOM VERIFICATION STEPS",
+        description=(
+            "Please follow **ALL** of the steps below to verify your Candy Blossom account before proceeding:\n\n"
+            "**1️⃣ Send a screenshot of the Candy Blossom account settings.**\n"
+            "This should include the username and account info.\n\n"
+            "**2️⃣ Send a screenshot of you logged into the account inside the game 'Grow a Garden'.**\n"
+            "Make sure the **Candy Blossom tree** is clearly visible in the image.\n\n"
+            "**3️⃣ Once both screenshots are sent, ping the seller(s) in this ticket.**\n"
+            "Use `@wonder`, `@lemonade`, or your assigned seller's tag.\n\n"
+            "**4️⃣ Please wait patiently for verification.** Once verified, you will be allowed to proceed with changing the email linked to the Candy Blossom account.\n\n"
+            "⚠️ Make sure all screenshots are **clear and unedited.** Verification may be delayed if instructions are not followed properly."
+        ),
+        color=0x5cdb95
+    )
+    await ctx.send(embed=embed)
+
+@bot.command()
+async def cmds(ctx):
+    cmds_list = [
+        "!gardenps - Get a private server link (Admin only)",
+        "!pslist - View all PS links and cooldowns (Admin only)",
+        "!prices - Fetch prices message",
+        "!payment - Show payment instructions",
+        "!cbverify - Candy Blossom verification steps (Admin only)",
+        "!cmds - List all bot commands"
+    ]
+    await ctx.send("**Available Commands:**\n" + "\n".join(cmds_list))
+
+async def clean_used_links():
+    while True:
+        now = time.time()
+        for link in list(used_links):
+            if now - used_links[link] > REFRESH_TIME:
+                del used_links[link]
+        await asyncio.sleep(60)
+
+bot.run(TOKEN)
