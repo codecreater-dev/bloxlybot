@@ -69,40 +69,45 @@ class TicketModal(discord.ui.Modal, title="Create Ticket"):
         super().__init__()
         self.ticket_type = ticket_type
         
-    # Product/Service input field
-    product_service = discord.ui.TextInput(
-        label="Product/Service Request",
-        placeholder="Describe what you need (e.g., logo design, website, etc.)",
-        required=True,
-        max_length=100
-    )
-    
-    # Payment option input field
-    payment_option = discord.ui.TextInput(
-        label="Payment Option",
-        placeholder="PayPal or CashApp only",
-        required=True,
-        max_length=50
-    )
-    
-    # Optional verification info
-    verification_info = discord.ui.TextInput(
-        label="Verification Info (Optional)",
-        placeholder="Any verification details if needed",
-        required=False,
-        max_length=200
-    )
+        # Set different input fields based on ticket type
+        if ticket_type == "Support":
+            self.product_service = discord.ui.TextInput(
+                label="Support",
+                placeholder="Specify Support/Middleman",
+                required=True,
+                max_length=100
+            )
+        else:  # Shop ticket
+            self.product_service = discord.ui.TextInput(
+                label="Product/Service Request",
+                placeholder="Describe what you need (e.g., logo design, website, etc.)",
+                required=True,
+                max_length=100
+            )
+        
+        # Add the input field to the modal
+        self.add_item(self.product_service)
+        
+        # Payment option input field - now optional
+        self.payment_option = discord.ui.TextInput(
+            label="Payment Option (Optional)",
+            placeholder="Enter your preferred payment method",
+            required=False,
+            max_length=100
+        )
+        self.add_item(self.payment_option)
+        
+        # Verification info - now required
+        self.verification_info = discord.ui.TextInput(
+            label="Verification Info",
+            placeholder="Please provide verification details",
+            required=True,
+            max_length=200
+        )
+        self.add_item(self.verification_info)
     async def on_submit(self, interaction: discord.Interaction):
         """Handles ticket creation when modal is submitted"""
         try:
-            # Validate payment option (must be PayPal or CashApp)
-            payment_lower = self.payment_option.value.lower()
-            if "paypal" not in payment_lower and "cashapp" not in payment_lower and "cash app" not in payment_lower:
-                await interaction.response.send_message(
-                    "❌ Payment option must be PayPal or CashApp only.", 
-                    ephemeral=True
-                )
-                return
             # Create channel name from product/service request only
             channel_name = re.sub(r'[^a-zA-Z0-9\s]', '', self.product_service.value)
             channel_name = re.sub(r'\s+', '-', channel_name.strip().lower())
@@ -151,19 +156,25 @@ class TicketModal(discord.ui.Modal, title="Create Ticket"):
                 description=f"**Opened by:** {interaction.user.mention}\n**Created:** {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n\n" + "─" * 50,
                 color=0x00ff90
             )
+            # Set field name based on ticket type
+            field_name = "📋 Support" if self.ticket_type == "Support" else "📋 Product/Service Request"
             embed.add_field(
-                name="📋 Product/Service Request", 
+                name=field_name, 
                 value=f"```\n{self.product_service.value}\n```", 
                 inline=False
             )
-            embed.add_field(
-                name="💳 Payment Method", 
-                value=f"```\n{self.payment_option.value}\n```", 
-                inline=False
-            )
+            
+            # Only add payment field if provided
+            if self.payment_option.value:
+                embed.add_field(
+                    name="💳 Payment Method", 
+                    value=f"```\n{self.payment_option.value}\n```", 
+                    inline=False
+                )
+            
             embed.add_field(
                 name="🔐 Verification Information", 
-                value=f"```\n{self.verification_info.value or 'None provided'}\n```", 
+                value=f"```\n{self.verification_info.value}\n```", 
                 inline=False
             )
             embed.add_field(
