@@ -68,7 +68,10 @@ async def on_message(message):
 
 @bot.event
 async def on_command_error(ctx, error):
-    await ctx.send(f"⚠️ Error: `{str(error)}`")
+    try:
+        await ctx.send(f"⚠️ Error: `{str(error)}`")
+    except:
+        print(f"⚠️ Error: {error}")
 
 # === Commands ===
 
@@ -87,9 +90,7 @@ async def gardenps(ctx):
 
     embed = discord.Embed(
         title="✅ Join the Private Server",
-        description=(
-            f"Click the link below or copy it manually:\n```{chosen}```\n🔗 [Join Server]({chosen})"
-        ),
+        description=(f"Click the link below or copy it manually:\n```{chosen}```\n🔗 [Join Server]({chosen})"),
         color=0x2ecc71
     )
     await ctx.send(embed=embed)
@@ -135,23 +136,19 @@ async def payment(ctx):
 
     embed.add_field(
         name="https://cdn.discordapp.com/emojis/1388958258559189137.webp?size=96 PAYPAL LINKS",
-        value=(
-            "**WONDER:** [Click Here](https://www.paypal.me/josephc2421)\n"
-            "📌 **DO NOT PUT ANYTHING IN THE PAYMENT NOTE!**"
-        ),
+        value=( "**WONDER:** [Click Here](https://www.paypal.me/josephc2421)\n"
+                "📌 **DO NOT PUT ANYTHING IN THE PAYMENT NOTE!**" ),
         inline=False
     )
 
     embed.add_field(name="\u200b", value="---", inline=False)
 
     embed.add_field(
-        name="https://cdn.discordapp.com/emojis/1388957465474764950.webp?size=96 CASHAPP",
-        value=(
-            "[Click Here](https://cash.app/$bloxlymarket)\n\n"
-            "**WHEN PAYING:**\n"
-            "➡️ **DO NOT PUT ANYTHING IN THE NOTE**\n"
-            "➡️ **ONLY PUT YOUR TOTAL AMOUNT**"
-        ),
+        name="💵 CASHAPP",
+        value=( "[Click Here](https://cash.app/$bloxlymarket)\n\n"
+                "**WHEN PAYING:**\n"
+                "➡️ **DO NOT PUT ANYTHING IN THE NOTE**\n"
+                "➡️ **ONLY PUT YOUR TOTAL AMOUNT**" ),
         inline=False
     )
 
