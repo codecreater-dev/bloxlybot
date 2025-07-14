@@ -96,7 +96,7 @@ class TicketModal(discord.ui.Modal, title="Create Ticket"):
     # Payment option input field
     payment_option = discord.ui.TextInput(
         label="Payment Option",
-        placeholder="PayPal or CashApp only",
+        placeholder="PayPal, CashApp, Card, etc",
         required=True,
         max_length=50
     )
