@@ -25,7 +25,7 @@ async def on_ready():
     print(f'Logged in as {bot.user}.')
 
     # Send the dropdown on startup
-    channel = bot.get_channel(123456789012345678)  # Replace with your ticket-creation channel
+    channel = bot.get_channel(1378128360278065358)  # Replace with your ticket-creation channel
     await send_ticket_dropdown(channel)
 
 # Modal form
