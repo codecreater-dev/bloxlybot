@@ -18,113 +18,6 @@ intents.message_content = True
 
 bot = commands.Bot(command_prefix='!', intents=intents)
 
-TICKET_CATEGORY_ID = 1378491378518200394  # Replace with your ticket category ID
-ARCHIVE_CHANNEL_ID = 1386706251030855740  # Ticket archive channel
-
-@bot.event
-async def on_ready():
-    print(f'Logged in as {bot.user}.')
-
-    # Send the dropdown on startup
-    channel = bot.get_channel(1378128360278065358)  # Replace with your ticket-creation channel
-    await send_ticket_dropdown(channel)
-
-# Modal form
-class TicketModal(discord.ui.Modal, title="Open a Ticket"):
-    reason = discord.ui.TextInput(label="Product/Service Request", placeholder="Specify product / service", required=True)
-    payment = discord.ui.TextInput(label="Payment Options", placeholder="PayPal, Robux, Crypto etc.", required=False)
-    verify = discord.ui.TextInput(label="Verification Username/Email", placeholder="Username / Email", required=False)
-
-    async def on_submit(self, interaction: discord.Interaction):
-        user = interaction.user
-        guild = interaction.guild
-        category = discord.utils.get(guild.categories, id=TICKET_CATEGORY_ID)
-
-        # Use the reason to create the channel name
-        name = self.reason.value.lower().replace(" ", "-")
-        ticket_channel = await guild.create_text_channel(name=f"ticket-{name[:20]}", category=category)
-
-        await ticket_channel.set_permissions(guild.default_role, view_channel=False)
-        await ticket_channel.set_permissions(user, view_channel=True, send_messages=True, attach_files=True, embed_links=True)
-        for member in guild.members:
-            if member.guild_permissions.administrator:
-                await ticket_channel.set_permissions(member, view_channel=True, send_messages=True)
-
-        embed = discord.Embed(title="New Ticket Created", description=f"**Opened by:** {user.mention}", color=0x00ff90)
-        embed.add_field(name="Reason", value=self.reason.value, inline=False)
-        embed.add_field(name="Payment", value=self.payment.value or "N/A", inline=True)
-        embed.add_field(name="Verification", value=self.verify.value or "N/A", inline=True)
-
-        await ticket_channel.send(content=f"{user.mention}", embed=embed, view=CloseButtons())
-
-        await interaction.response.send_message(f"✅ Ticket created: {ticket_channel.mention}", ephemeral=True)
-
-# Dropdown menu
-class TicketDropdown(discord.ui.Select):
-    def __init__(self):
-        options = [
-            discord.SelectOption(label="Shop", description="Open a shop ticket"),
-            discord.SelectOption(label="Support", description="Get help or middleman service"),
-        ]
-        super().__init__(placeholder="Select a ticket type...", options=options, min_values=1, max_values=1)
-
-    async def callback(self, interaction: discord.Interaction):
-        await interaction.response.send_modal(TicketModal())
-
-class TicketDropdownView(discord.ui.View):
-    def __init__(self):
-        super().__init__(timeout=None)
-        self.add_item(TicketDropdown())
-
-async def send_ticket_dropdown(channel):
-    embed = discord.Embed(title="Create a Ticket", description="Select an option below to open a ticket.", color=0x3498db)
-    await channel.send(embed=embed, view=TicketDropdownView())
-
-# Close & delete buttons
-class CloseButtons(discord.ui.View):
-    def __init__(self):
-        super().__init__(timeout=None)
-
-    @discord.ui.button(label="Close Ticket", style=discord.ButtonStyle.red)
-    async def close(self, interaction: discord.Interaction, button: discord.ui.Button):
-        if not interaction.user.guild_permissions.administrator:
-            await interaction.response.send_message("❌ You don't have permission to close this ticket.", ephemeral=True)
-            return
-
-        await interaction.channel.set_permissions(interaction.guild.default_role, view_channel=False)
-        await interaction.response.send_message("🔒 Ticket closed by admin.", ephemeral=False)
-        await interaction.channel.send(view=DeleteButtons())
-
-class DeleteButtons(discord.ui.View):
-    def __init__(self):
-        super().__init__(timeout=None)
-
-    @discord.ui.button(label="Delete Ticket", style=discord.ButtonStyle.danger)
-    async def delete(self, interaction: discord.Interaction, button: discord.ui.Button):
-        transcript = await generate_transcript(interaction.channel)
-        archive_channel = interaction.guild.get_channel(ARCHIVE_CHANNEL_ID)
-        await archive_channel.send(file=discord.File(fp=transcript, filename=f"{interaction.channel.name}-transcript.txt"))
-        await interaction.channel.delete()
-
-# Transcript generation
-async def generate_transcript(channel: discord.TextChannel):
-    transcript = io.StringIO()
-    async for message in channel.history(limit=1000, oldest_first=True):
-        timestamp = message.created_at.strftime('%Y-%m-%d %H:%M:%S')
-        author = f"{message.author.name}#{message.author.discriminator}"
-        content = message.content
-        transcript.write(f"[{timestamp}] {author}: {content}\n")
-
-    transcript.seek(0)
-    return transcript
-
-# !close command
-@bot.command()
-@commands.has_permissions(administrator=True)
-async def close(ctx):
-    await ctx.send("🔒 Ticket will be closed.", view=DeleteButtons())
-    await ctx.channel.set_permissions(ctx.guild.default_role, view_channel=False)
-
 PRIVATE_SERVER_LINKS = [
     "https://www.roblox.com/share?code=424aed961ebc7b408314f988ab972c83&type=Server",
     "https://www.roblox.com/share?code=069cfe93de249e43b7418a5f5a2b6e47&type=Server",
@@ -140,7 +33,7 @@ REFRESH_TIME = 300  # 5 minutes
 VOUCHES_CHANNEL_ID = 1378129031202865162
 ORDER_CHANNEL_ID = 1378128360278065358
 PRICES_CHANNEL_ID = 1379768871191318548
-PRICES_MESSAGE_ID = 1383300514485108787
+PRICES_MESSAGE_ID = 1394163381442969630
 
 @bot.event
 async def on_ready():
