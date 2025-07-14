@@ -1,17 +1,22 @@
-import os
 import discord
 import asyncio
+import random
+import time
 from discord.ext import commands
-import io
 
-TOKEN = os.getenv("TOKEN")
+# Replace this with your actual bot token
+TOKEN = "YOUR_BOT_TOKEN"
 
-intents = discord.Intents.default()
-intents.message_content = True
-intents.members = True
+intents = discord.Intents.all()
+bot = commands.Bot(command_prefix='!', intents=intents)
 
-bot = commands.Bot(command_prefix="!", intents=intents)
+# Channel and message IDs
+VOUCHES_CHANNEL_ID = 1378129031202865162
+ORDER_CHANNEL_ID = 1378128360278065358
+PRICES_CHANNEL_ID = 1379768871191318548
+PRICES_MESSAGE_ID = 1383300514485108787
 
+# Private server links & refresh config
 PRIVATE_SERVER_LINKS = [
     "https://www.roblox.com/share?code=424aed961ebc7b408314f988ab972c83&type=Server",
     "https://www.roblox.com/share?code=069cfe93de249e43b7418a5f5a2b6e47&type=Server",
@@ -24,32 +29,21 @@ PRIVATE_SERVER_LINKS = [
 used_links = {}
 REFRESH_TIME = 300  # 5 minutes
 
-# Replace these with your actual channel IDs
-ARCHIVE_CHANNEL_ID = 1386706251030855740
-VOUCHES_CHANNEL_ID = 1378129031202865162
-ORDER_CHANNEL_ID = 1378128360278065358
-PRICES_CHANNEL_ID = 1379768871191318548
-PRICES_MESSAGE_ID = 1394163381442969630
+# Custom admin-only decorator
+def admin_only():
+    async def predicate(ctx):
+        if ctx.author.guild_permissions.administrator:
+            return True
+        await ctx.send("❌ You don't have access to this command.")
+        return False
+    return commands.check(predicate)
 
-# ----- On Ready -----
+# === Events ===
+
 @bot.event
 async def on_ready():
-    print(f"✅ Logged in as {bot.user} (ID: {bot.user.id})")
-
-
-# ----- Utility Commands -----
-
-@bot.command()
-async def prices(ctx):
-    """Fetches the prices message."""
-    channel = bot.get_channel(PRICES_CHANNEL_ID)
-    if not channel:
-        return await ctx.send("❌ Prices channel not found.")
-    try:
-        message = await channel.fetch_message(PRICES_MESSAGE_ID)
-        await ctx.send(message.content)
-    except:
-        await ctx.send("❌ Unable to fetch prices message.")
+    print(f'✅ Bot is online as {bot.user} (ID: {bot.user.id})')
+    bot.loop.create_task(clean_used_links())
 
 @bot.event
 async def on_member_join(member):
@@ -72,15 +66,11 @@ async def on_message(message):
         await message.add_reaction("❤️")
     await bot.process_commands(message)
 
-def admin_only():
-    async def predicate(ctx):
-        if ctx.command.name in ["payment", "prices"]:
-            return True
-        if ctx.author.guild_permissions.administrator:
-            return True
-        await ctx.send("❌ You don't have access to this command.")
-        return False
-    return commands.check(predicate)
+@bot.event
+async def on_command_error(ctx, error):
+    await ctx.send(f"⚠️ Error: `{str(error)}`")
+
+# === Commands ===
 
 @bot.command()
 @admin_only()
@@ -98,11 +88,9 @@ async def gardenps(ctx):
     embed = discord.Embed(
         title="✅ Join the Private Server",
         description=(
-            "Click the link below or copy it manually:\n"
-            f"```{chosen}```\n"
-            f"🔗 [Join Server]({chosen})"
+            f"Click the link below or copy it manually:\n```{chosen}```\n🔗 [Join Server]({chosen})"
         ),
-        color=0x2ecc71  # Green color
+        color=0x2ecc71
     )
     await ctx.send(embed=embed)
 
@@ -120,8 +108,18 @@ async def pslist(ctx):
     await ctx.send("\n".join(lines))
 
 @bot.command()
+async def prices(ctx):
+    channel = bot.get_channel(PRICES_CHANNEL_ID)
+    if not channel:
+        return await ctx.send("❌ Could not find the prices channel.")
+    try:
+        message = await channel.fetch_message(PRICES_MESSAGE_ID)
+        await ctx.send(message.content)
+    except:
+        await ctx.send("❌ Unable to fetch prices message.")
+
+@bot.command()
 async def payment(ctx):
-    """Sends payment instructions."""
     embed = discord.Embed(
         title="💳 PAYMENT INFORMATION",
         description=(
@@ -129,65 +127,74 @@ async def payment(ctx):
             "All payments **must** be sent as **'Friends & Family'**.\n"
             "❌ If you send it as **'Goods & Services'**, your order **will not** be filled — **no exceptions**.\n\n"
             "➡️ After paying, **ping your seller in this channel**.\n"
-            "Please be patient while your order is processed."
+            "Please be patient while your order is processed.\n\n"
+            "---"
         ),
         color=0xff0000
     )
 
     embed.add_field(
-        name="__**━━ <:paypal:1388958258559189137> PAYPAL ━━**__",
+        name="https://cdn.discordapp.com/emojis/1388958258559189137.webp?size=96 PAYPAL LINKS",
         value=(
-            "⚠️ **DO NOT PUT ANYTHING IN THE PAYMENT NOTE!**\n\n"
-            "**Paypal:** **[Click Here](https://www.paypal.me/josephc2421)**\n"
-        
+            "**WONDER:** [Click Here](https://www.paypal.me/josephc2421)\n"
+            "📌 **DO NOT PUT ANYTHING IN THE PAYMENT NOTE!**"
         ),
         inline=False
     )
 
+    embed.add_field(name="\u200b", value="---", inline=False)
+
     embed.add_field(
-        name="__**━━ <:cashapp:1388957465474764950> CASHAPP ━━**__",
+        name="https://cdn.discordapp.com/emojis/1388957465474764950.webp?size=96 CASHAPP",
         value=(
-            "⚠️ **WHEN PAYING:**\n"
+            "[Click Here](https://cash.app/$bloxlymarket)\n\n"
+            "**WHEN PAYING:**\n"
             "➡️ **DO NOT PUT ANYTHING IN THE NOTE**\n"
-            "➡️ **ONLY PUT YOUR TOTAL AMOUNT OR A PERIOD**\n\n"
-            "**[CLICK HERE TO PAY VIA CASHAPP](https://cash.app/$bloxlymarket)**\n\u200b"
+            "➡️ **ONLY PUT YOUR TOTAL AMOUNT**"
         ),
         inline=False
     )
 
+    embed.add_field(name="\u200b", value="---", inline=False)
+
     embed.add_field(
-        name="__**━━ 🛒 WEBSITE STORE ━━**__",
+        name="🛒 WEBSITE STORE",
+        value="[BloxlyMart Store](https://payhip.com/BloxlyMarket)",
+        inline=False
+    )
+
+    embed.add_field(
+        name="⚠️ FINAL WARNINGS",
         value=(
-            "⚠️ **ONLY USE THE WEBSITE IF YOU DON'T HAVE OTHER PAYMENT OPTIONS**\n\n"
-            "**[BloxlyMart Store](https://payhip.com/BloxlyMarket)**\n\u200b"
+            "• Orders WILL be delayed if instructions aren't followed.\n"
+            "• Use only approved payment methods.\n"
+            "• **Do NOT use Goods & Services.**\n"
+            "• Include NO sensitive info in payment notes.\n"
+            "• Double check seller tags before pinging."
         ),
         inline=False
     )
 
     await ctx.send(embed=embed)
 
-
 @bot.command()
 async def cmds(ctx):
     cmds_list = [
-        "!prices - Fetch price list",
-        "!payment - Payment info",
-        "!cmds - This command"
+        "!gardenps - Get a private server link (Admin only)",
+        "!pslist - View all PS links and cooldowns (Admin only)",
+        "!prices - Fetch prices message",
+        "!payment - Show payment instructions",
+        "!cmds - List all bot commands"
     ]
     await ctx.send("**Available Commands:**\n" + "\n".join(cmds_list))
 
-@bot.command(name="vouch")
-async def vouch(ctx):
-    """Auto-reacts in the vouches channel (if used)."""
-    if ctx.channel.id == VOUCHES_CHANNEL_ID:
-        await ctx.message.add_reaction("❤️")
-
-
-@bot.event
-async def on_message(message):
-    if message.channel.id == VOUCHES_CHANNEL_ID and not message.author.bot:
-        await message.add_reaction("❤️")
-    await bot.process_commands(message)
-
+# Background task to clear expired links
+async def clean_used_links():
+    while True:
+        now = time.time()
+        expired = [link for link in used_links if now - used_links[link] > REFRESH_TIME]
+        for link in expired:
+            del used_links[link]
+        await asyncio.sleep(60)
 
 bot.run(TOKEN)
