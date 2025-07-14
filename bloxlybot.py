@@ -22,7 +22,7 @@ bot = commands.Bot(command_prefix='!', intents=intents)
 # CONFIGURATION - Replace these IDs with your actual Discord channel/category IDs
 # ============================================================================
 # Ticket System Configuration
-TICKET_CATEGORY_ID = 1378126989856346413      # Category where tickets will be created
+TICKET_CATEGORY_ID = 1378491378518200394      # Category where tickets will be created
 ARCHIVE_CHANNEL_ID = 1386706251030855740      # Channel where ticket transcripts are sent
 SETUP_CHANNEL_ID = 1378128360278065358        # Channel where you'll run !setup
 # Other Channel IDs
