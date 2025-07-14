@@ -17,7 +17,7 @@ intents.message_content = True
 
 bot = commands.Bot(command_prefix='!', intents=intents)
 
-TICKET_CATEGORY_ID = 123456789012345678  # Replace with your ticket category ID
+TICKET_CATEGORY_ID = 1378128360278065358  # Replace with your ticket category ID
 ARCHIVE_CHANNEL_ID = 1386706251030855740  # Ticket archive channel
 
 @bot.event
