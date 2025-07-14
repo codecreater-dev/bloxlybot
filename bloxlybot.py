@@ -190,7 +190,7 @@ async def on_ready():
     print(f'✅ Bot is online as {bot.user} (ID: {bot.user.id})')
 
     # Send the ticket dropdown to a specific channel on startup
-    channel = bot.get_channel(TICKET_CATEGORY_ID)  # You can replace this with your ticket creation channel if different
+    channel = bot.get_channel(1378128360278065358)  # You can replace this with your ticket creation channel if different
     if channel:
         await send_ticket_dropdown(channel)
 
