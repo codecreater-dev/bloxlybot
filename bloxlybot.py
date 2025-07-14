@@ -18,7 +18,7 @@ intents.message_content = True
 
 bot = commands.Bot(command_prefix='!', intents=intents)
 
-TICKET_CATEGORY_ID = 1378491378518200394  # Your ticket category ID
+TICKET_CATEGORY_ID = 1378126989856346413  # Your ticket category ID
 ARCHIVE_CHANNEL_ID = 1386706251030855740  # Ticket archive channel ID
 
 # --- Modal for ticket creation ---
@@ -30,11 +30,11 @@ class TicketModal(discord.ui.Modal, title="Open a Ticket"):
     )
     payment = discord.ui.TextInput(
         label="Payment Options", 
-        placeholder="PayPal, Robux, CashApp etc.",  # Updated here
+        placeholder="PayPal, CashApp, Website, etc.",  # Updated here
         required=False
     )
     verify = discord.ui.TextInput(
-        label="Verification Username/Email", 
+        label="Verification", 
         placeholder="Username / Email", 
         required=False
     )
@@ -291,7 +291,7 @@ async def prices(ctx):
         await ctx.send("❌ Could not find the prices channel.")
         return
     try:
-        message = await channel.fetch_message(PRICES_MESSAGE_ID)
+        message = await channel.fetch_message(1394163381442969630)
         await ctx.send(message.content)
     except:
         await ctx.send("❌ Unable to fetch prices message.")
@@ -314,9 +314,8 @@ async def payment(ctx):
         name="__**━━ <:paypal:1388958258559189137> PAYPAL ━━**__",
         value=(
             "⚠️ **DO NOT PUT ANYTHING IN THE PAYMENT NOTE!**\n\n"
-            "**WONDER:** **[Click Here](https://www.paypal.me/josephc2421)**\n"
-            "**LEMONADE:** **[Click Here](https://www.paypal.me/lllemonade)**\n"
-            "**TREE:** **[Click Here](https://www.paypal.me/KevinNguyen72471)**\n\u200b"
+            "**PayPal Link:** **[Click Here](https://www.paypal.me/josephc2421)**\n"
+       
         ),
         inline=False
     )
@@ -341,26 +340,6 @@ async def payment(ctx):
         inline=False
     )
 
-    await ctx.send(embed=embed)
-
-@bot.command()
-@admin_only()
-async def cbverify(ctx):
-    embed = discord.Embed(
-        title="CANDY BLOSSOM VERIFICATION STEPS",
-        description=(
-            "Please follow **ALL** of the steps below to verify your Candy Blossom account before proceeding:\n\n"
-            "**1️⃣ Send a screenshot of the Candy Blossom account settings.**\n"
-            "This should include the username and account info.\n\n"
-            "**2️⃣ Send a screenshot of you logged into the account inside the game 'Grow a Garden'.**\n"
-            "Make sure the **Candy Blossom tree** is clearly visible in the image.\n\n"
-            "**3️⃣ Once both screenshots are sent, ping the seller(s) in this ticket.**\n"
-            "Use `@wonder`, `@lemonade`, or your assigned seller's tag.\n\n"
-            "**4️⃣ Please wait patiently for verification.** Once verified, you will be allowed to proceed with changing the email linked to the Candy Blossom account.\n\n"
-            "⚠️ Make sure all screenshots are **clear and unedited.** Verification may be delayed if instructions are not followed properly."
-        ),
-        color=0x5cdb95
-    )
     await ctx.send(embed=embed)
 
 @bot.command()
