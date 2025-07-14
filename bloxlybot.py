@@ -528,6 +528,7 @@ async def get_private_server(ctx):
     except Exception as e:
         print(f"❌ Error getting private server link: {e}")
         await ctx.send("❌ Error retrieving private server link. Please try again later.")
+
 @bot.command(name='vouch')
 @admin_only()
 async def add_vouch(ctx, member: discord.Member, *, vouch_text):
@@ -556,6 +557,52 @@ async def add_vouch(ctx, member: discord.Member, *, vouch_text):
     except Exception as e:
         print(f"❌ Error adding vouch: {e}")
         await ctx.send("❌ Error adding vouch. Please try again later.")
+
+@bot.command(name="close")
+async def manual_close(ctx):
+    """Allows anyone to close their ticket manually using a command"""
+    channel = ctx.channel
+    if not channel.name.startswith("closed"):
+        await channel.edit(name=f"closed-{channel.name}")
+    
+    # Remove all non-admin users from viewing the channel
+    for member in channel.members:
+        if not member.guild_permissions.administrator and member != ctx.guild.me:
+            await channel.set_permissions(member, view_channel=False)
+
+    embed = discord.Embed(
+        title="🔒 Ticket Closed",
+        description=f"Ticket closed by {ctx.author.mention}",
+        color=0xff0000
+    )
+    await ctx.send(embed=embed, view=ClosedTicketView())
+
+@bot.command(name="delete")
+@commands.has_permissions(administrator=True)
+async def manual_delete(ctx):
+    """Admin-only: deletes ticket and saves transcript"""
+    try:
+        channel = ctx.channel
+
+        # Create transcript
+        transcript = f"Transcript - {channel.name}\n" + "=" * 50 + "\n\n"
+        async for msg in channel.history(limit=None, oldest_first=True):
+            ts = msg.created_at.strftime('%Y-%m-%d %H:%M:%S')
+            transcript += f"[{ts}] {msg.author.display_name}: {msg.content}\n"
+
+        archive = ctx.guild.get_channel(ARCHIVE_CHANNEL_ID)
+        if archive:
+            file = discord.File(io.StringIO(transcript), filename=f"{channel.name}.txt")
+            embed = discord.Embed(title="📄 Ticket Transcript", description=f"From `{channel.name}`", color=0x00ff90)
+            await archive.send(embed=embed, file=file)
+
+        await ctx.send("🗑️ Deleting ticket...")
+        await asyncio.sleep(3)
+        await channel.delete()
+
+    except Exception as e:
+        await ctx.send(f"❌ Failed to delete ticket: {e}")
+
 # ============================================================================
 # BOT EVENTS
 # ============================================================================
