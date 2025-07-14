@@ -105,281 +105,50 @@ class TicketModal(discord.ui.Modal, title="Create Ticket"):
             max_length=200
         )
         self.add_item(self.verification_info)
-    async def on_submit(self, interaction: discord.Interaction):
-        """Handles ticket creation when modal is submitted"""
-        try:
-            # Create channel name from product/service request only
-            channel_name = re.sub(r'[^a-zA-Z0-9\s]', '', self.product_service.value)
-            channel_name = re.sub(r'\s+', '-', channel_name.strip().lower())
-            channel_name = channel_name[:30]  # Limit to 30 characters
-            
-            # Get guild and ticket category
-            guild = interaction.guild
-            category = discord.utils.get(guild.categories, id=TICKET_CATEGORY_ID)
-            
-            if not category:
-                # Still try to create ticket even if category not found
-                ticket_channel = await guild.create_text_channel(
-                    name=channel_name,
-                    topic=f"Ticket opened by {interaction.user.display_name}"
-                )
-            else:
-                # Create the ticket channel
-                ticket_channel = await guild.create_text_channel(
-                    name=channel_name,
-                    category=category,
-                    topic=f"Ticket opened by {interaction.user.display_name}"
-                )
-            
-            # Set channel permissions
-            await ticket_channel.set_permissions(guild.default_role, view_channel=False)  # Hide from everyone
-            await ticket_channel.set_permissions(
-                interaction.user, 
-                view_channel=True, 
-                send_messages=True, 
-                attach_files=True,
-                embed_links=True
-            )
-            
-            # Give all administrators access to the ticket
-            for member in guild.members:
-                if member.guild_permissions.administrator:
-                    await ticket_channel.set_permissions(
-                        member, 
-                        view_channel=True, 
-                        send_messages=True,
-                        manage_messages=True
-                    )
-            
-            # Create and send ticket information embed with larger, more spread out format
-            embed = discord.Embed(
-                title=f"🎫 {self.ticket_type} Ticket",
-                description=f"**Opened by:** {interaction.user.mention}\n**Created:** {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n\n" + "─" * 50,
-                color=0x00ff90
-            )
-            # Set field name based on ticket type
-            field_name = "📋 Support" if self.ticket_type == "Support" else "📋 Product/Service Request"
-            embed.add_field(
-                name=field_name, 
-                value=f"```\n{self.product_service.value}\n```", 
-                inline=False
-            )
-            
-            # Only add payment field if provided
-            if self.payment_option.value:
-                embed.add_field(
-                    name="💳 Payment Method", 
-                    value=f"```\n{self.payment_option.value}\n```", 
-                    inline=False
-                )
-            
-            embed.add_field(
-                name="🔐 Verification Information", 
-                value=f"```\n{self.verification_info.value}\n```", 
-                inline=False
-            )
-            embed.add_field(
-                name="📖 Instructions", 
-                value="**• Use `!prices` to check current prices**\n**• Use `!payment` for payment information**\n**• Ping a seller for assistance**", 
-                inline=False
-            )
-            
-            await ticket_channel.send(embed=embed)
-            
-            # Send welcome message and control buttons
-            welcome_message = await ticket_channel.send(
-                f"{interaction.user.mention} Welcome to your {self.ticket_type.lower()} ticket! Please follow the instructions above or ping a seller for assistance.",
-                view=TicketControls()
-            )
-            
-            # Immediately direct user to ticket and close popup
-            await interaction.response.send_message(
-                f"✅ {ticket_channel.mention}",
-                ephemeral=True
-            )
-            
-            # Reset the dropdown to "Select a ticket type..." after successful ticket creation
-            try:
-                # Get the original message and reset the dropdown
-                original_message = interaction.message
-                reset_view = TicketDropdownView()
-                await original_message.edit(view=reset_view)
-            except:
-                pass  # If we can't reset it, that's okay
-            
-        except Exception as e:
-            print(f"❌ Error creating ticket: {e}")
-            # Even if there's an error, try to direct user somewhere
-            try:
-                await interaction.response.send_message(
-                    "Please contact an admin for assistance.",
-                    ephemeral=True
-                )
-            except:
-                pass
-class TicketDropdown(discord.ui.Select):
-    """Dropdown menu for selecting ticket type"""
-    
-    def __init__(self):
-        options = [
-            discord.SelectOption(
-                label="🛒 Shop",
-                description="Purchase products or services",
-                value="shop"
-            ),
-            discord.SelectOption(
-                label="🛠️ Support",
-                description="Get help or technical support",
-                value="support"
-            )
-        ]
-        super().__init__(
-            placeholder="Select a ticket type...",
-            options=options,
-            min_values=1,
-            max_values=1
-        )
-    async def callback(self, interaction: discord.Interaction):
-        """Opens the ticket modal when user selects from dropdown"""
-        ticket_type = "Shop" if self.values[0] == "shop" else "Support"
-        await interaction.response.send_modal(TicketModal(ticket_type))
-class TicketDropdownView(discord.ui.View):
-    """View containing the ticket dropdown menu"""
-    
-    def __init__(self):
-        super().__init__(timeout=None)
-        self.add_item(TicketDropdown())
-class TicketControls(discord.ui.View):
-    """Control buttons for ticket management"""
-    
-    def __init__(self):
-        super().__init__(timeout=None)
-    @discord.ui.button(label="🔒 Close Ticket", style=discord.ButtonStyle.red)
-    async def close_ticket(self, interaction: discord.Interaction, button: discord.ui.Button):
-        """Closes the ticket (anyone can use this)"""
-        try:
-            channel = interaction.channel
-            
-            # Rename channel to indicate it's closed
-            new_name = f"closed-{channel.name}"
-            await channel.edit(name=new_name)
-            
-            # Remove access for non-admin users
-            for member in channel.members:
-                if not member.guild_permissions.administrator and member != interaction.guild.me:
-                    await channel.set_permissions(member, view_channel=False)
-            
-            # Send closure confirmation with separate delete and save transcript buttons
-            embed = discord.Embed(
-                title="🔒 Ticket Closed",
-                description=f"Ticket closed by {interaction.user.mention}",
-                color=0xff0000,
-                timestamp=datetime.datetime.now()
-            )
-            
-            await interaction.response.send_message(embed=embed, view=ClosedTicketView())
-            
-        except Exception as e:
-            print(f"❌ Error closing ticket: {e}")
-            await interaction.response.send_message(
-                "❌ An error occurred while closing the ticket.",
-                ephemeral=True
-            )
-class ClosedTicketView(discord.ui.View):
-    """View with separate delete and save transcript buttons for closed tickets (admin only)"""
-    
-    def __init__(self):
-        super().__init__(timeout=None)
-    @discord.ui.button(label="📄 Save Transcript", style=discord.ButtonStyle.primary)
-    async def save_transcript(self, interaction: discord.Interaction, button: discord.ui.Button):
-        """Saves transcript without deleting the ticket (admin only)"""
-        if not interaction.user.guild_permissions.administrator:
-            await interaction.response.send_message(
-                "❌ Only administrators can save transcripts.",
-                ephemeral=True
-            )
-            return
-        
-        try:
-            channel = interaction.channel
-            
-            # Generate transcript
-            transcript = f"Ticket Transcript - {channel.name}\n"
-            transcript += f"Created: {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n"
-            transcript += "=" * 50 + "\n\n"
-            
-            # Get messages from the channel
-            messages = []
-            async for message in channel.history(limit=None, oldest_first=True):
-                timestamp = message.created_at.strftime('%Y-%m-%d %H:%M:%S')
-                content = message.content or "[No content]"
-                if message.embeds:
-                    content += f" [Embed: {message.embeds[0].title or 'No title'}]"
-                messages.append(f"[{timestamp}] {message.author.display_name}: {content}")
-            
-            transcript += "\n".join(messages)
-            
-            # Send transcript to archive channel
-            archive_channel = interaction.guild.get_channel(ARCHIVE_CHANNEL_ID)
-            if archive_channel:
-                # Create a text file with the transcript
-                transcript_file = io.StringIO(transcript)
-                file = discord.File(transcript_file, filename=f"transcript-{channel.name}.txt")
-                
-                embed = discord.Embed(
-                    title="📄 Ticket Transcript",
-                    description=f"Transcript for {channel.name}",
-                    color=0x0099ff,
-                    timestamp=datetime.datetime.now()
-                )
-                
-                await archive_channel.send(embed=embed, file=file)
-                
-                await interaction.response.send_message(
-                    "✅ Transcript saved successfully!",
-                    ephemeral=True
-                )
-            else:
-                await interaction.response.send_message(
-                    "❌ Archive channel not found.",
-                    ephemeral=True
-                )
-            
-        except Exception as e:
-            print(f"❌ Error saving transcript: {e}")
-            await interaction.response.send_message(
-                f"❌ Error saving transcript: {str(e)}",
-                ephemeral=True
-            )
-    @discord.ui.button(label="🗑️ Delete Ticket", style=discord.ButtonStyle.danger)
-    async def delete_ticket(self, interaction: discord.Interaction, button: discord.ui.Button):
-        """Deletes the ticket immediately (admin only)"""
-        if not interaction.user.guild_permissions.administrator:
-            await interaction.response.send_message(
-                "❌ Only administrators can delete tickets.",
-                ephemeral=True
-            )
-            return
-        
-        try:
-            channel = interaction.channel
-            
-            # Confirm deletion
-            await interaction.response.send_message(
-                "✅ Deleting ticket in 5 seconds...",
-                ephemeral=True
-            )
-            
-            # Wait 5 seconds then delete the channel
-            await asyncio.sleep(5)
-            await channel.delete()
-            
-        except Exception as e:
-            print(f"❌ Error deleting ticket: {e}")
-            await interaction.response.send_message(
-                f"❌ Error deleting ticket: {str(e)}",
-                ephemeral=True
-            )
+   async def on_submit(self, interaction: discord.Interaction):
+    guild = interaction.guild
+    category = discord.utils.get(guild.categories, id=TICKET_CATEGORY_ID)
+    if not category:
+        return await interaction.response.send_message("❌ Ticket category not found.", ephemeral=True)
+
+    name = self.reason.value.lower().replace(" ", "-")
+    ticket_channel = await guild.create_text_channel(name=name[:20], category=category)
+
+    await ticket_channel.set_permissions(guild.default_role, view_channel=False)
+    await ticket_channel.set_permissions(interaction.user, view_channel=True, send_messages=True)
+    for member in guild.members:
+        if member.guild_permissions.administrator:
+            await ticket_channel.set_permissions(member, view_channel=True)
+
+    # Send ticket summary embed
+    embed = discord.Embed(title="📩 Ticket Created", description=f"**Opened by:** {interaction.user.mention}", color=0x00ff90)
+    embed.add_field(name="Reason", value=self.reason.value, inline=False)
+    embed.add_field(name="Payment", value=self.payment.value or "N/A", inline=True)
+    embed.add_field(name="Verification", value=self.verify.value or "N/A", inline=True)
+    await ticket_channel.send(embed=embed)
+
+    # Send instructions and control buttons immediately
+    await ticket_channel.send(
+        "**# Use `!prices` to check prices.**\n\n"
+        "**# Use `!payment` for payment info.**"
+    )
+    await ticket_channel.send(
+        f"{interaction.user.mention} — please follow the instructions above or ping a seller.",
+        view=TicketControls()
+    )
+
+    # ✅ Respond to the modal properly — redirects user to their ticket
+    await interaction.response.send_message(
+        f"✅ Your ticket has been created: {ticket_channel.mention}", ephemeral=True
+    )
+
+    # ✅ Immediately reset the dropdown menu for others
+    try:
+        original_message = interaction.message
+        await original_message.edit(view=TicketDropdownView())
+    except Exception:
+        pass
+
 # ============================================================================
 # BACKGROUND TASKS
 # ============================================================================
