@@ -19,12 +19,12 @@ intents.message_content = True
 bot = commands.Bot(command_prefix='!', intents=intents)
 
 PRIVATE_SERVER_LINKS = [
-    "https://www.roblox.com/share?code=424aed961ebc7b408314f988ab972c83&type=Server",
-    "https://www.roblox.com/share?code=069cfe93de249e43b7418a5f5a2b6e47&type=Server",
-    "https://www.roblox.com/share?code=d764f58b7fb07b45a4082f42f91e4cea&type=Server",
-    "https://www.roblox.com/share?code=75f1868a53b6494a8c83b13f680da795&type=Server",
-    "https://www.roblox.com/share?code=c666e696254f4c46bcdb611068df3a21&type=Server",
-    "https://www.roblox.com/share?code=7078cd67eca6cb409d3085592ddc8115&type=Server",
+    "https://www.roblox.com/share?code=a1103eed2b8d794197bdeb3c4503d788&type=Server",
+    "https://www.roblox.com/share?code=f4b1cf9111da8b48a47a0b7d8fe58556&type=Server",
+    "https://www.roblox.com/share?code=e800adb6908c9646bcdf7a2dcb8764b5&type=Server",
+    "https://www.roblox.com/share?code=c3139e2f1fe9e34fabf2d7ee1122bd5b&type=Server",
+    "https://www.roblox.com/share?code=5d4a7b240ee621499b4082b305c8bff4&type=Server",
+    "https://www.roblox.com/share?code=ef081ea38ae9984cba1312ba2f5bd354&type=Server",
 ]
 
 used_links = {}
