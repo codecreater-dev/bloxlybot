@@ -138,9 +138,7 @@ async def payment(ctx):
         name="__**━━ <:paypal:1388958258559189137> PAYPAL ━━**__",
         value=(
             "⚠️ **DO NOT PUT ANYTHING IN THE PAYMENT NOTE!**\n\n"
-            "**WONDER:** **[Click Here](https://www.paypal.me/josephc2421)**\n"
-            "**LEMONADE:** **[Click Here](https://www.paypal.me/lllemonade)**\n"
-            "**TREE:** **[Click Here](https://www.paypal.me/KevinNguyen72471)**\n\u200b"
+            "**Paypal:** **[Click Here](https://www.paypal.me/josephc2421)**\n"
         ),
         inline=False
     )
