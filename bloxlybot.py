@@ -18,181 +18,434 @@ intents.message_content = True
 
 bot = commands.Bot(command_prefix='!', intents=intents)
 
-TICKET_CATEGORY_ID = 1378126989856346413  # Your ticket category ID
-ARCHIVE_CHANNEL_ID = 1386706251030855740  # Ticket archive channel ID
-
-# --- Modal for ticket creation ---
-class TicketModal(discord.ui.Modal, title="Open a Ticket"):
-    reason = discord.ui.TextInput(
-        label="Product/Service Request", 
-        placeholder="Specify product / service", 
-        required=True
+# Configuration - Replace these with your actual IDs
+TOKEN = os.getenv("DISCORD_TOKEN")
+TICKET_CATEGORY_ID = 1378126989856346413  # Replace with your ticket category ID
+ARCHIVE_CHANNEL_ID = 1386706251030855740  # Replace with your archive channel ID
+SETUP_CHANNEL_ID = 1378128360278065358    # Replace with channel where dropdown will be sent
+# Bot setup
+intents = discord.Intents.default()
+intents.message_content = True
+intents.members = True
+bot = commands.Bot(command_prefix='!', intents=intents)
+# Ticket Modal Form
+class TicketModal(discord.ui.Modal, title="Create Ticket"):
+    def __init__(self, ticket_type):
+        super().__init__()
+        self.ticket_type = ticket_type
+        
+    product_service = discord.ui.TextInput(
+        label="Product/Service Request",
+        placeholder="Describe what you need (e.g., logo design, website, etc.)",
+        required=True,
+        max_length=100
     )
-    payment = discord.ui.TextInput(
-        label="Payment Options", 
-        placeholder="PayPal, CashApp, Website, etc.",  # Updated here
-        required=False
+    
+    payment_option = discord.ui.TextInput(
+        label="Payment Option",
+        placeholder="PayPal or CashApp only",
+        required=True,
+        max_length=50
     )
-    verify = discord.ui.TextInput(
-        label="Verification", 
-        placeholder="Username / Email", 
-        required=False
+    
+    verification_info = discord.ui.TextInput(
+        label="Verification Info (Optional)",
+        placeholder="Any verification details if needed",
+        required=False,
+        max_length=200
     )
-
     async def on_submit(self, interaction: discord.Interaction):
-        user = interaction.user
-        guild = interaction.guild
-        category = discord.utils.get(guild.categories, id=TICKET_CATEGORY_ID)
-
-        # Clean channel name from reason, max length 20
-        name = self.reason.value.lower().replace(" ", "-")[:20]
-        channel_name = f"ticket-{name}"
-
-        # Check if channel with same name exists
-        existing = discord.utils.get(guild.channels, name=channel_name)
-        if existing:
+        # Validate payment option
+        payment_lower = self.payment_option.value.lower()
+        if "paypal" not in payment_lower and "cashapp" not in payment_lower and "cash app" not in payment_lower:
             await interaction.response.send_message(
-                f"⚠️ You already have an open ticket: {existing.mention}", ephemeral=True
+                "❌ Payment option must be PayPal or CashApp only.", 
+                ephemeral=True
             )
             return
-
-        # Create ticket channel
-        ticket_channel = await guild.create_text_channel(name=channel_name, category=category)
-
-        # Set permissions: hide for everyone except ticket creator and admins
-        await ticket_channel.set_permissions(guild.default_role, view_channel=False)
-        await ticket_channel.set_permissions(user, view_channel=True, send_messages=True, attach_files=True, embed_links=True)
-
-        # Allow admins to view/send
-        for member in guild.members:
-            if member.guild_permissions.administrator:
-                await ticket_channel.set_permissions(member, view_channel=True, send_messages=True)
-
-        # Send embed with info in ticket channel
-        embed = discord.Embed(
-            title="New Ticket Created",
-            description=f"**Opened by:** {user.mention}",
-            color=0x00ff90
-        )
-        embed.add_field(name="Reason", value=self.reason.value, inline=False)
-        embed.add_field(name="Payment", value=self.payment.value or "N/A", inline=True)
-        embed.add_field(name="Verification", value=self.verify.value or "N/A", inline=True)
-
-        await ticket_channel.send(content=f"{user.mention}", embed=embed, view=CloseButtons())
-
-        # Send instruction message
-        instruction_msg = (
-            "**# Use `!prices` to check prices**\n"
-            "**# Use `!payment` for payment instructions**\n\n"
-            f"{user.mention} please run the commands above or ping the sellers."
-        )
-        await ticket_channel.send(instruction_msg)
-
-        # Respond to user and direct them to the channel
-        await interaction.response.send_message(
-            f"✅ Ticket created: {ticket_channel.mention}", ephemeral=True
-        )
-
-
-# --- Dropdown for ticket type selection ---
+        # Create channel name from product/service request
+        channel_name = re.sub(r'[^a-zA-Z0-9\s]', '', self.product_service.value)
+        channel_name = re.sub(r'\s+', '-', channel_name.strip().lower())
+        channel_name = f"ticket-{channel_name[:20]}"  # Limit length
+        
+        # Get guild and category
+        guild = interaction.guild
+        category = discord.utils.get(guild.categories, id=TICKET_CATEGORY_ID)
+        
+        if not category:
+            await interaction.response.send_message(
+                "❌ Ticket category not found. Please contact an admin.", 
+                ephemeral=True
+            )
+            return
+        try:
+            # Create ticket channel
+            ticket_channel = await guild.create_text_channel(
+                name=channel_name,
+                category=category,
+                topic=f"Ticket opened by {interaction.user.display_name}"
+            )
+            
+            # Set permissions
+            await ticket_channel.set_permissions(guild.default_role, view_channel=False)
+            await ticket_channel.set_permissions(
+                interaction.user, 
+                view_channel=True, 
+                send_messages=True, 
+                attach_files=True,
+                embed_links=True
+            )
+            
+            # Give admins access
+            for member in guild.members:
+                if member.guild_permissions.administrator:
+                    await ticket_channel.set_permissions(
+                        member, 
+                        view_channel=True, 
+                        send_messages=True,
+                        manage_messages=True
+                    )
+            
+            # Create ticket embed
+            embed = discord.Embed(
+                title=f"🎫 {self.ticket_type} Ticket",
+                description=f"**Opened by:** {interaction.user.mention}\n**Created:** {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
+                color=0x00ff90
+            )
+            embed.add_field(
+                name="📋 Product/Service Request", 
+                value=self.product_service.value, 
+                inline=False
+            )
+            embed.add_field(
+                name="💳 Payment Option", 
+                value=self.payment_option.value, 
+                inline=True
+            )
+            embed.add_field(
+                name="🔐 Verification Info", 
+                value=self.verification_info.value or "None provided", 
+                inline=True
+            )
+            
+            # Send initial message
+            await ticket_channel.send(embed=embed)
+            
+            # Send instructions
+            instructions = (
+                "**# Use !prices to check prices.**\n"
+                "**# Use !payment for payment info.**"
+            )
+            await ticket_channel.send(instructions)
+            
+            # Ping user with instructions
+            await ticket_channel.send(
+                f"{interaction.user.mention} — please follow the instructions above or ping a seller.",
+                view=TicketControls()
+            )
+            
+            await interaction.response.send_message(
+                f"✅ Ticket created successfully! {ticket_channel.mention}",
+                ephemeral=True
+            )
+            
+        except Exception as e:
+            await interaction.response.send_message(
+                f"❌ Error creating ticket: {str(e)}",
+                ephemeral=True
+            )
+# Ticket Creation Dropdown
 class TicketDropdown(discord.ui.Select):
     def __init__(self):
         options = [
-            discord.SelectOption(label="Shop", description="Open a shop ticket"),
-            discord.SelectOption(label="Support", description="Get help or middleman service"),
+            discord.SelectOption(
+                label="🛒 Shop",
+                description="Purchase products or services",
+                value="shop"
+            ),
+            discord.SelectOption(
+                label="🛠️ Support",
+                description="Get help or technical support",
+                value="support"
+            )
         ]
-        super().__init__(placeholder="Select a ticket type...", options=options, min_values=1, max_values=1)
-
+        super().__init__(
+            placeholder="Select a ticket type...",
+            options=options,
+            min_values=1,
+            max_values=1
+        )
     async def callback(self, interaction: discord.Interaction):
-        await interaction.response.send_modal(TicketModal())
-
+        ticket_type = "Shop" if self.values[0] == "shop" else "Support"
+        await interaction.response.send_modal(TicketModal(ticket_type))
 class TicketDropdownView(discord.ui.View):
     def __init__(self):
         super().__init__(timeout=None)
         self.add_item(TicketDropdown())
-
-async def send_ticket_dropdown(channel):
-    embed = discord.Embed(
-        title="Create a Ticket",
-        description="Select an option below to open a ticket.",
-        color=0x3498db
-    )
-    await channel.send(embed=embed, view=TicketDropdownView())
-
-
-# --- Close & Delete Buttons ---
-class CloseButtons(discord.ui.View):
+# Ticket Control Buttons
+class TicketControls(discord.ui.View):
     def __init__(self):
         super().__init__(timeout=None)
-
-    @discord.ui.button(label="Close Ticket", style=discord.ButtonStyle.red)
-    async def close(self, interaction: discord.Interaction, button: discord.ui.Button):
+    @discord.ui.button(label="🔒 Close Ticket", style=discord.ButtonStyle.red)
+    async def close_ticket(self, interaction: discord.Interaction, button: discord.ui.Button):
+        channel = interaction.channel
+        
+        # Rename channel to closed-
+        new_name = f"closed-{channel.name.replace('ticket-', '')}"
+        await channel.edit(name=new_name)
+        
+        # Remove non-admin users
+        for member in channel.members:
+            if not member.guild_permissions.administrator and member != interaction.guild.me:
+                await channel.set_permissions(member, view_channel=False)
+        
+        embed = discord.Embed(
+            title="🔒 Ticket Closed",
+            description=f"Ticket closed by {interaction.user.mention}",
+            color=0xff0000,
+            timestamp=datetime.datetime.now()
+        )
+        
+        await interaction.response.send_message(embed=embed, view=DeleteTicketView())
+class DeleteTicketView(discord.ui.View):
+    def __init__(self):
+        super().__init__(timeout=None)
+    @discord.ui.button(label="📄 Transcript + Delete", style=discord.ButtonStyle.danger)
+    async def delete_ticket(self, interaction: discord.Interaction, button: discord.ui.Button):
         if not interaction.user.guild_permissions.administrator:
-            await interaction.response.send_message("❌ You don't have permission to close this ticket.", ephemeral=True)
+            await interaction.response.send_message(
+                "❌ Only administrators can delete tickets.",
+                ephemeral=True
+            )
             return
-
-        # Lock the ticket channel
-        await interaction.channel.set_permissions(interaction.guild.default_role, view_channel=False)
-        await interaction.response.send_message(f"🔒 Ticket closed by {interaction.user.mention}.", ephemeral=False)
-
-        # Send Delete button view
-        await interaction.channel.send(view=DeleteButtons())
-
-class DeleteButtons(discord.ui.View):
-    def __init__(self):
-        super().__init__(timeout=None)
-
-    @discord.ui.button(label="Delete Ticket", style=discord.ButtonStyle.danger)
-    async def delete(self, interaction: discord.Interaction, button: discord.ui.Button):
+        
+        await interaction.response.defer()
+        
+        # Generate transcript
         transcript = await generate_transcript(interaction.channel)
+        
+        # Send to archive channel
         archive_channel = interaction.guild.get_channel(ARCHIVE_CHANNEL_ID)
         if archive_channel:
-            await archive_channel.send(
-                file=discord.File(fp=transcript, filename=f"{interaction.channel.name}-transcript.txt")
+            file = discord.File(
+                fp=transcript,
+                filename=f"{interaction.channel.name}-transcript.txt"
             )
+            
+            embed = discord.Embed(
+                title="🗂️ Ticket Transcript",
+                description=f"**Channel:** {interaction.channel.name}\n**Deleted by:** {interaction.user.mention}\n**Date:** {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
+                color=0x9932cc
+            )
+            
+            await archive_channel.send(embed=embed, file=file)
+        
+        # Delete the channel
         await interaction.channel.delete()
-
-
-# --- Transcript generator ---
-async def generate_transcript(channel: discord.TextChannel):
+# Transcript Generation
+async def generate_transcript(channel):
     transcript = io.StringIO()
+    transcript.write(f"Transcript for {channel.name}\n")
+    transcript.write(f"Generated on: {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n")
+    transcript.write("=" * 50 + "\n\n")
+    
+    messages = []
     async for message in channel.history(limit=1000, oldest_first=True):
+        messages.append(message)
+    
+    for message in messages:
         timestamp = message.created_at.strftime('%Y-%m-%d %H:%M:%S')
-        author = f"{message.author.name}#{message.author.discriminator}"
+        author = f"{message.author.display_name}#{message.author.discriminator}"
+        
         content = message.content
+        if message.attachments:
+            content += f" [Attachments: {', '.join([att.filename for att in message.attachments])}]"
+        
         transcript.write(f"[{timestamp}] {author}: {content}\n")
-
+    
     transcript.seek(0)
     return transcript
-
-
-# --- Commands ---
-
-@bot.command()
-@commands.has_permissions(administrator=True)
-async def close(ctx):
-    await ctx.send("🔒 Ticket will be closed.", view=DeleteButtons())
-    await ctx.channel.set_permissions(ctx.guild.default_role, view_channel=False)
-
-
-@bot.command()
-@commands.has_permissions(administrator=True)
-async def add(ctx, member: discord.Member):
-    """Add a user to the ticket channel."""
-    channel = ctx.channel
-    await channel.set_permissions(member, view_channel=True, send_messages=True, attach_files=True, embed_links=True)
-    await ctx.send(f"✅ {member.mention} has been added to the ticket.")
-
-
-# --- Bot startup ---
+# Commands
+@bot.command(name='add')
+async def add_user(ctx, user: discord.Member):
+    """Add a user to the current ticket"""
+    if not ctx.channel.name.startswith(('ticket-', 'closed-')):
+        await ctx.send("❌ This command can only be used in ticket channels.")
+        return
+    
+    await ctx.channel.set_permissions(
+        user,
+        view_channel=True,
+        send_messages=True,
+        attach_files=True,
+        embed_links=True
+    )
+    
+    embed = discord.Embed(
+        title="👥 User Added",
+        description=f"{user.mention} has been added to this ticket by {ctx.author.mention}",
+        color=0x00ff90
+    )
+    await ctx.send(embed=embed)
+@bot.command(name='close')
+async def close_ticket_command(ctx):
+    """Close the current ticket"""
+    if not ctx.channel.name.startswith('ticket-'):
+        await ctx.send("❌ This command can only be used in open ticket channels.")
+        return
+    
+    # Rename channel
+    new_name = f"closed-{ctx.channel.name.replace('ticket-', '')}"
+    await ctx.channel.edit(name=new_name)
+    
+    # Remove non-admin users
+    for member in ctx.channel.members:
+        if not member.guild_permissions.administrator and member != ctx.guild.me:
+            await ctx.channel.set_permissions(member, view_channel=False)
+    
+    embed = discord.Embed(
+        title="🔒 Ticket Closed",
+        description=f"Ticket closed by {ctx.author.mention}",
+        color=0xff0000,
+        timestamp=datetime.datetime.now()
+    )
+    
+    await ctx.send(embed=embed, view=DeleteTicketView())
+@bot.command(name='delete')
+async def delete_ticket_command(ctx):
+    """Delete the current ticket (Admin only)"""
+    if not ctx.author.guild_permissions.administrator:
+        await ctx.send("❌ Only administrators can delete tickets.")
+        return
+    
+    if not ctx.channel.name.startswith(('ticket-', 'closed-')):
+        await ctx.send("❌ This command can only be used in ticket channels.")
+        return
+    
+    # Generate transcript
+    transcript = await generate_transcript(ctx.channel)
+    
+    # Send to archive channel
+    archive_channel = ctx.guild.get_channel(ARCHIVE_CHANNEL_ID)
+    if archive_channel:
+        file = discord.File(
+            fp=transcript,
+            filename=f"{ctx.channel.name}-transcript.txt"
+        )
+        
+        embed = discord.Embed(
+            title="🗂️ Ticket Transcript",
+            description=f"**Channel:** {ctx.channel.name}\n**Deleted by:** {ctx.author.mention}\n**Date:** {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
+            color=0x9932cc
+        )
+        
+        await archive_channel.send(embed=embed, file=file)
+    
+    await ctx.send("🗑️ Deleting ticket in 3 seconds...")
+    await asyncio.sleep(3)
+    await ctx.channel.delete()
+@bot.command(name='setup')
+async def setup_tickets(ctx):
+    """Setup the ticket system (Admin only)"""
+    if not ctx.author.guild_permissions.administrator:
+        await ctx.send("❌ Only administrators can setup the ticket system.")
+        return
+    
+    embed = discord.Embed(
+        title="🎫 Create a Ticket",
+        description="Select a ticket type below to get started. Our team will assist you as soon as possible!",
+        color=0x3498db
+    )
+    embed.add_field(
+        name="🛒 Shop",
+        value="Purchase products or services",
+        inline=True
+    )
+    embed.add_field(
+        name="🛠️ Support",
+        value="Get help or technical support",
+        inline=True
+    )
+    embed.set_footer(text="Click the dropdown below to create your ticket")
+    
+    await ctx.send(embed=embed, view=TicketDropdownView())
+@bot.command(name='prices')
+async def prices(ctx):
+    """Show pricing information"""
+    embed = discord.Embed(
+        title="💰 Pricing Information",
+        description="Here are our current prices:",
+        color=0xffd700
+    )
+    embed.add_field(
+        name="📝 Basic Services",
+        value="• Logo Design: $25\n• Website: $100\n• Social Media Kit: $50",
+        inline=False
+    )
+    embed.add_field(
+        name="💼 Premium Services",
+        value="• Custom Application: $200+\n• Branding Package: $150\n• Consultation: $75/hour",
+        inline=False
+    )
+    embed.set_footer(text="Prices may vary based on complexity. Contact us for custom quotes!")
+    
+    await ctx.send(embed=embed)
+@bot.command(name='payment')
+async def payment_info(ctx):
+    """Show payment information"""
+    embed = discord.Embed(
+        title="💳 Payment Information",
+        description="We accept the following payment methods:",
+        color=0x28a745
+    )
+    embed.add_field(
+        name="💳 PayPal",
+        value="Send payments to: your-paypal@email.com\n**Important:** Use Friends & Family",
+        inline=False
+    )
+    embed.add_field(
+        name="💵 CashApp",
+        value="Send payments to: $YourCashApp\n**Important:** Include your Discord username",
+        inline=False
+    )
+    embed.add_field(
+        name="⚠️ Important Notes",
+        value="• Payment must be sent before work begins\n• Refunds available within 24 hours\n• Include your Discord username in payment notes",
+        inline=False
+    )
+    
+    await ctx.send(embed=embed)
+# Bot Events
 @bot.event
 async def on_ready():
-    print(f'✅ Bot is online as {bot.user} (ID: {bot.user.id})')
-
-    # Send the ticket dropdown to a specific channel on startup
-    channel = bot.get_channel(1378128360278065358)  # You can replace this with your ticket creation channel if different
-    if channel:
-        await send_ticket_dropdown(channel)
+    print(f'✅ {bot.user} is online!')
+    print(f'Bot ID: {bot.user.id}')
+    print(f'Servers: {len(bot.guilds)}')
+    
+    # Sync commands (for slash commands if needed later)
+    try:
+        synced = await bot.tree.sync()
+        print(f'Synced {len(synced)} command(s)')
+    except Exception as e:
+        print(f'Failed to sync commands: {e}')
+@bot.event
+async def on_command_error(ctx, error):
+    if isinstance(error, commands.CommandNotFound):
+        return
+    elif isinstance(error, commands.MissingPermissions):
+        await ctx.send("❌ You don't have permission to use this command.")
+    elif isinstance(error, commands.MemberNotFound):
+        await ctx.send("❌ User not found. Please mention a valid user.")
+    else:
+        await ctx.send(f"❌ An error occurred: {str(error)}")
+        print(f"Error: {error}")
+# Error handling for missing token
+if not TOKEN:
+    print("❌ ERROR: Bot token not found!")
+    print("Please set your DISCORD_TOKEN environment variable.")
+    exit(1)
+# Run the bot
+if __name__ == "__main__":
 
 PRIVATE_SERVER_LINKS = [
     "https://www.roblox.com/share?code=424aed961ebc7b408314f988ab972c83&type=Server",
