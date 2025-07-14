@@ -73,7 +73,7 @@ class TicketModal(discord.ui.Modal, title="Create Ticket"):
         if ticket_type == "Support":
             self.product_service = discord.ui.TextInput(
                 label="Support",
-                placeholder="Specify Support/Middleman",
+                placeholder="For support or middleman",
                 required=True,
                 max_length=100
             )
@@ -118,17 +118,18 @@ class TicketModal(discord.ui.Modal, title="Create Ticket"):
             category = discord.utils.get(guild.categories, id=TICKET_CATEGORY_ID)
             
             if not category:
-                await interaction.response.send_message(
-                    "❌ Ticket category not found. Please contact an admin.", 
-                    ephemeral=True
+                # Still try to create ticket even if category not found
+                ticket_channel = await guild.create_text_channel(
+                    name=channel_name,
+                    topic=f"Ticket opened by {interaction.user.display_name}"
                 )
-                return
-            # Create the ticket channel
-            ticket_channel = await guild.create_text_channel(
-                name=channel_name,
-                category=category,
-                topic=f"Ticket opened by {interaction.user.display_name}"
-            )
+            else:
+                # Create the ticket channel
+                ticket_channel = await guild.create_text_channel(
+                    name=channel_name,
+                    category=category,
+                    topic=f"Ticket opened by {interaction.user.display_name}"
+                )
             
             # Set channel permissions
             await ticket_channel.set_permissions(guild.default_role, view_channel=False)  # Hide from everyone
@@ -191,9 +192,9 @@ class TicketModal(discord.ui.Modal, title="Create Ticket"):
                 view=TicketControls()
             )
             
-            # Confirm ticket creation and direct user to ticket
+            # Immediately direct user to ticket and close popup
             await interaction.response.send_message(
-                f"✅ Ticket created successfully! Click here to go to your ticket: {ticket_channel.mention}",
+                f"✅ {ticket_channel.mention}",
                 ephemeral=True
             )
             
@@ -208,17 +209,14 @@ class TicketModal(discord.ui.Modal, title="Create Ticket"):
             
         except Exception as e:
             print(f"❌ Error creating ticket: {e}")
-            # Handle case where interaction hasn't been responded to yet
+            # Even if there's an error, try to direct user somewhere
             try:
                 await interaction.response.send_message(
-                    f"❌ Error creating ticket: {str(e)}",
+                    "Please contact an admin for assistance.",
                     ephemeral=True
                 )
-            except discord.InteractionResponded:
-                await interaction.followup.send(
-                    f"❌ Error creating ticket: {str(e)}",
-                    ephemeral=True
-                )
+            except:
+                pass
 class TicketDropdown(discord.ui.Select):
     """Dropdown menu for selecting ticket type"""
     
@@ -271,7 +269,7 @@ class TicketControls(discord.ui.View):
                 if not member.guild_permissions.administrator and member != interaction.guild.me:
                     await channel.set_permissions(member, view_channel=False)
             
-            # Send closure confirmation
+            # Send closure confirmation with separate delete and save transcript buttons
             embed = discord.Embed(
                 title="🔒 Ticket Closed",
                 description=f"Ticket closed by {interaction.user.mention}",
@@ -279,7 +277,7 @@ class TicketControls(discord.ui.View):
                 timestamp=datetime.datetime.now()
             )
             
-            await interaction.response.send_message(embed=embed, view=DeleteTicketView())
+            await interaction.response.send_message(embed=embed, view=ClosedTicketView())
             
         except Exception as e:
             print(f"❌ Error closing ticket: {e}")
@@ -287,17 +285,17 @@ class TicketControls(discord.ui.View):
                 "❌ An error occurred while closing the ticket.",
                 ephemeral=True
             )
-class DeleteTicketView(discord.ui.View):
-    """Delete button for closed tickets (admin only)"""
+class ClosedTicketView(discord.ui.View):
+    """View with separate delete and save transcript buttons for closed tickets (admin only)"""
     
     def __init__(self):
         super().__init__(timeout=None)
-    @discord.ui.button(label="📄 Transcript + Delete", style=discord.ButtonStyle.danger)
-    async def delete_ticket(self, interaction: discord.Interaction, button: discord.ui.Button):
-        """Deletes ticket and saves transcript (admin only)"""
+    @discord.ui.button(label="📄 Save Transcript", style=discord.ButtonStyle.primary)
+    async def save_transcript(self, interaction: discord.Interaction, button: discord.ui.Button):
+        """Saves transcript without deleting the ticket (admin only)"""
         if not interaction.user.guild_permissions.administrator:
             await interaction.response.send_message(
-                "❌ Only administrators can delete tickets.",
+                "❌ Only administrators can save transcripts.",
                 ephemeral=True
             )
             return
@@ -336,10 +334,39 @@ class DeleteTicketView(discord.ui.View):
                 )
                 
                 await archive_channel.send(embed=embed, file=file)
+                
+                await interaction.response.send_message(
+                    "✅ Transcript saved successfully!",
+                    ephemeral=True
+                )
+            else:
+                await interaction.response.send_message(
+                    "❌ Archive channel not found.",
+                    ephemeral=True
+                )
+            
+        except Exception as e:
+            print(f"❌ Error saving transcript: {e}")
+            await interaction.response.send_message(
+                f"❌ Error saving transcript: {str(e)}",
+                ephemeral=True
+            )
+    @discord.ui.button(label="🗑️ Delete Ticket", style=discord.ButtonStyle.danger)
+    async def delete_ticket(self, interaction: discord.Interaction, button: discord.ui.Button):
+        """Deletes the ticket immediately (admin only)"""
+        if not interaction.user.guild_permissions.administrator:
+            await interaction.response.send_message(
+                "❌ Only administrators can delete tickets.",
+                ephemeral=True
+            )
+            return
+        
+        try:
+            channel = interaction.channel
             
             # Confirm deletion
             await interaction.response.send_message(
-                "✅ Transcript saved. Deleting channel in 5 seconds...",
+                "✅ Deleting ticket in 5 seconds...",
                 ephemeral=True
             )
             
@@ -542,7 +569,7 @@ async def on_ready():
     # Add persistent views for ticket system
     bot.add_view(TicketDropdownView())
     bot.add_view(TicketControls())
-    bot.add_view(DeleteTicketView())
+    bot.add_view(ClosedTicketView())
     
     # Start background task
     bot.loop.create_task(clean_used_links())
