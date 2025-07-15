@@ -16,23 +16,7 @@ intents = discord.Intents.default()
 intents.members = True
 intents.message_content = True
 
-@bot.event
-async def on_ready():
-    print(f"✅ Bot is online as {bot.user} (ID: {bot.user.id})")
-    print(f"📦 Loaded extensions: {list(bot.extensions.keys())}")
-    print(f"🛠️ Registered cogs: {list(bot.cogs.keys())}")
-
-async def main():
-    try:
-        await bot.load_extension("ticket_module")
-        print("✅ ticket_module loaded successfully")
-    except Exception as e:
-        print(f"❌ Failed to load ticket_module: {e}")
-
-    await bot.start(os.getenv("DISCORD_TOKEN"))
-
-if __name__ == "__main__":
-    asyncio.run(main())
+bot = commands.Bot(command_prefix='!', intents=intents)
 
 PRIVATE_SERVER_LINKS = [
     "https://www.roblox.com/share?code=a1103eed2b8d794197bdeb3c4503d788&type=Server",
@@ -182,33 +166,12 @@ async def payment(ctx):
     await ctx.send(embed=embed)
 
 @bot.command()
-@admin_only()
-async def cbverify(ctx):
-    embed = discord.Embed(
-        title="CANDY BLOSSOM VERIFICATION STEPS",
-        description=(
-            "Please follow **ALL** of the steps below to verify your Candy Blossom account before proceeding:\n\n"
-            "**1️⃣ Send a screenshot of the Candy Blossom account settings.**\n"
-            "This should include the username and account info.\n\n"
-            "**2️⃣ Send a screenshot of you logged into the account inside the game 'Grow a Garden'.**\n"
-            "Make sure the **Candy Blossom tree** is clearly visible in the image.\n\n"
-            "**3️⃣ Once both screenshots are sent, ping the seller(s) in this ticket.**\n"
-            "Use `@wonder`, `@lemonade`, or your assigned seller's tag.\n\n"
-            "**4️⃣ Please wait patiently for verification.** Once verified, you will be allowed to proceed with changing the email linked to the Candy Blossom account.\n\n"
-            "⚠️ Make sure all screenshots are **clear and unedited.** Verification may be delayed if instructions are not followed properly."
-        ),
-        color=0x5cdb95
-    )
-    await ctx.send(embed=embed)
-
-@bot.command()
 async def cmds(ctx):
     cmds_list = [
         "!gardenps - Get a private server link (Admin only)",
         "!pslist - View all PS links and cooldowns (Admin only)",
         "!prices - Fetch prices message",
         "!payment - Show payment instructions",
-        "!cbverify - Candy Blossom verification steps (Admin only)",
         "!cmds - List all bot commands"
     ]
     await ctx.send("**Available Commands:**\n" + "\n".join(cmds_list))

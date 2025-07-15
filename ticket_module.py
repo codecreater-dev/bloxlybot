@@ -11,4 +11,6 @@ class TicketModule(commands.Cog):
         await ctx.send("Pong!")
 
 async def setup(bot):
+    # register the cog (await the coroutine!)
     await bot.add_cog(TicketModule(bot))
+    print("✅ [ticket_module] Cog setup() called, TicketModule added")
