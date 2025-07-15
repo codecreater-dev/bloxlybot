@@ -1,3 +1,4 @@
+import io
 import os
 import discord
 from discord.ext import commands
@@ -5,28 +6,34 @@ import random
 import asyncio
 import time
 
-# 1) Define your intents and instantiate the Bot
-intents = discord.Intents.default()
-intents.members = True
-intents.message_content = True
-
-bot = commands.Bot(command_prefix='!', intents=intents)
-
-# 2) Load your Cog with error handling
-try:
-    bot.load_extension('ticket_module')
-    print("✅ Loaded extension 'ticket_module'")
-except Exception as e:
-    print(f"❌ Failed to load extension 'ticket_module': {e}")
-
-# 3) Token retrieval
 TOKEN = os.getenv("TOKEN")
+
 if not TOKEN:
     print("❌ ERROR: Bot token not found in environment variables.")
     exit(1)
 
-# Constants
-REFRESH_TIME = 300  # 5 minutes
+intents = discord.Intents.default()
+intents.members = True
+intents.message_content = True
+
+@bot.event
+async def on_ready():
+    print(f"✅ Bot is online as {bot.user} (ID: {bot.user.id})")
+    print(f"📦 Loaded extensions: {list(bot.extensions.keys())}")
+    print(f"🛠️ Registered cogs: {list(bot.cogs.keys())}")
+
+async def main():
+    try:
+        await bot.load_extension("ticket_module")
+        print("✅ ticket_module loaded successfully")
+    except Exception as e:
+        print(f"❌ Failed to load ticket_module: {e}")
+
+    await bot.start(os.getenv("DISCORD_TOKEN"))
+
+if __name__ == "__main__":
+    asyncio.run(main())
+
 PRIVATE_SERVER_LINKS = [
     "https://www.roblox.com/share?code=a1103eed2b8d794197bdeb3c4503d788&type=Server",
     "https://www.roblox.com/share?code=f4b1cf9111da8b48a47a0b7d8fe58556&type=Server",
@@ -35,18 +42,18 @@ PRIVATE_SERVER_LINKS = [
     "https://www.roblox.com/share?code=5d4a7b240ee621499b4082b305c8bff4&type=Server",
     "https://www.roblox.com/share?code=ef081ea38ae9984cba1312ba2f5bd354&type=Server",
 ]
-used_links = {}
-VOUCHES_CHANNEL_ID = 1378129031202865162
-ORDER_CHANNEL_ID   = 1378128360278065358
-PRICES_CHANNEL_ID  = 1379768871191318548
-PRICES_MESSAGE_ID  = 1394163381442969630
 
-# 4) Events
+used_links = {}
+REFRESH_TIME = 300  # 5 minutes
+
+VOUCHES_CHANNEL_ID = 1378129031202865162
+ORDER_CHANNEL_ID = 1378128360278065358
+PRICES_CHANNEL_ID = 1379768871191318548
+PRICES_MESSAGE_ID = 1394163381442969630
+
 @bot.event
 async def on_ready():
     print(f'✅ Bot is online as {bot.user} (ID: {bot.user.id})')
-    print("🔌 Loaded extensions:", list(bot.extensions.keys()))
-    print("🛠️ Registered cogs:", list(bot.cogs.keys()))
     bot.loop.create_task(clean_used_links())
 
 @bot.event
@@ -70,7 +77,6 @@ async def on_message(message):
         await message.add_reaction("❤️")
     await bot.process_commands(message)
 
-# 5) Permissions decorator
 def admin_only():
     async def predicate(ctx):
         if ctx.command.name in ["payment", "prices"]:
@@ -81,20 +87,17 @@ def admin_only():
         return False
     return commands.check(predicate)
 
-# 6) Commands
 @bot.command()
 @admin_only()
 async def gardenps(ctx):
     now = time.time()
-    available = [
-        link for link in PRIVATE_SERVER_LINKS
-        if link not in used_links or now - used_links[link] > REFRESH_TIME
-    ]
+    available_links = [link for link in PRIVATE_SERVER_LINKS if link not in used_links or now - used_links[link] > REFRESH_TIME]
 
-    if not available:
-        return await ctx.send("⏳ All private server links are in use. Please try again shortly.")
+    if not available_links:
+        await ctx.send("⏳ All private server links are in use. Please try again shortly.")
+        return
 
-    chosen = random.choice(available)
+    chosen = random.choice(available_links)
     used_links[chosen] = now
 
     embed = discord.Embed(
@@ -104,7 +107,7 @@ async def gardenps(ctx):
             f"```{chosen}```\n"
             f"🔗 [Join Server]({chosen})"
         ),
-        color=0x2ecc71
+        color=0x2ecc71  # Green color
     )
     await ctx.send(embed=embed)
 
@@ -125,11 +128,12 @@ async def pslist(ctx):
 async def prices(ctx):
     channel = bot.get_channel(PRICES_CHANNEL_ID)
     if not channel:
-        return await ctx.send("❌ Could not find the prices channel.")
+        await ctx.send("❌ Could not find the prices channel.")
+        return
     try:
         message = await channel.fetch_message(PRICES_MESSAGE_ID)
         await ctx.send(message.content)
-    except Exception:
+    except:
         await ctx.send("❌ Unable to fetch prices message.")
 
 @bot.command()
@@ -145,6 +149,7 @@ async def payment(ctx):
         ),
         color=0xff0000
     )
+
     embed.add_field(
         name="__**━━ <:paypal:1388958258559189137> PAYPAL ━━**__",
         value=(
@@ -153,6 +158,7 @@ async def payment(ctx):
         ),
         inline=False
     )
+
     embed.add_field(
         name="__**━━ <:cashapp:1388957465474764950> CASHAPP ━━**__",
         value=(
@@ -163,6 +169,7 @@ async def payment(ctx):
         ),
         inline=False
     )
+
     embed.add_field(
         name="__**━━ 🛒 WEBSITE STORE ━━**__",
         value=(
@@ -171,6 +178,7 @@ async def payment(ctx):
         ),
         inline=False
     )
+
     await ctx.send(embed=embed)
 
 @bot.command()
@@ -197,15 +205,14 @@ async def cbverify(ctx):
 async def cmds(ctx):
     cmds_list = [
         "!gardenps - Get a private server link (Admin only)",
-        "!pslist    - View all PS links and cooldowns (Admin only)",
-        "!prices    - Fetch prices message",
-        "!payment   - Show payment instructions",
-        "!cbverify  - Candy Blossom verification steps (Admin only)",
-        "!cmds      - List all bot commands"
+        "!pslist - View all PS links and cooldowns (Admin only)",
+        "!prices - Fetch prices message",
+        "!payment - Show payment instructions",
+        "!cbverify - Candy Blossom verification steps (Admin only)",
+        "!cmds - List all bot commands"
     ]
     await ctx.send("**Available Commands:**\n" + "\n".join(cmds_list))
 
-# 7) Background task
 async def clean_used_links():
     while True:
         now = time.time()
@@ -214,5 +221,4 @@ async def clean_used_links():
                 del used_links[link]
         await asyncio.sleep(60)
 
-# 8) Run
 bot.run(TOKEN)
