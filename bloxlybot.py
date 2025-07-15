@@ -21,12 +21,12 @@ bot = commands.Bot(command_prefix='!', intents=intents)
 
 # ====== CONFIG ======
 PRIVATE_SERVER_LINKS = [
-    "https://www.roblox.com/share?code=a1103eed2b8d794197bdeb3c4503d788&type=Server",
-    "https://www.roblox.com/share?code=f4b1cf9111da8b48a47a0b7d8fe58556&type=Server",
-    "https://www.roblox.com/share?code=e800adb6908c9646bcdf7a2dcb8764b5&type=Server",
-    "https://www.roblox.com/share?code=c3139e2f1fe9e34fabf2d7ee1122bd5b&type=Server",
-    "https://www.roblox.com/share?code=5d4a7b240ee621499b4082b305c8bff4&type=Server",
-    "https://www.roblox.com/share?code=ef081ea38ae9984cba1312ba2f5bd354&type=Server",
+    "https://www.roblox.com/share?code=7cbd27e134dc14419dc6f59f0db4fae2&type=Server",
+    "https://www.roblox.com/share?code=c06c4e3ceb7bb644bfd8af298eb18d25&type=Server",
+    "https://www.roblox.com/share?code=1c22942037557d45a6437c8d9ce795ec&type=Server",
+    "https://www.roblox.com/share?code=24d685f190d78d4a8fb56e16ae9c286f&type=Server",
+    "https://www.roblox.com/share?code=64630bf5a8ac444bbf5cc45ef1a8141e&type=Server",
+    "https://www.roblox.com/share?code=c78a76c177dad84bb7db98308c6b11ce&type=Server",
 ]
 used_links = {}
 REFRESH_TIME = 300  # 5 minutes
