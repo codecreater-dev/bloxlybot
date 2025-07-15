@@ -38,6 +38,8 @@ PRICES_MESSAGE_ID = 1394163381442969630
 @bot.event
 async def on_ready():
     print(f'✅ Bot is online as {bot.user} (ID: {bot.user.id})')
+    print(f'📦 Loaded extensions: {list(bot.extensions.keys())}')
+    print(f'🛠️ Registered cogs: {list(bot.cogs.keys())}')
     bot.loop.create_task(clean_used_links())
 
 @bot.event
@@ -91,7 +93,7 @@ async def gardenps(ctx):
             f"```{chosen}```\n"
             f"🔗 [Join Server]({chosen})"
         ),
-        color=0x2ecc71  # Green color
+        color=0x2ecc71
     )
     await ctx.send(embed=embed)
 
@@ -184,4 +186,14 @@ async def clean_used_links():
                 del used_links[link]
         await asyncio.sleep(60)
 
-bot.run(TOKEN)
+# ✅ Add this for async extension loading and startup
+async def main():
+    try:
+        await bot.load_extension("ticket_module")
+        print("✅ ticket_module loaded successfully")
+    except Exception as e:
+        print(f"❌ Failed to load ticket_module: {e}")
+    await bot.start(TOKEN)
+
+if __name__ == "__main__":
+    asyncio.run(main())
