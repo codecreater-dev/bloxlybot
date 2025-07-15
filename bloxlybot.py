@@ -205,4 +205,101 @@ async def clean_used_links():
                 del used_links[link]
         await asyncio.sleep(60)
 
+# Helper: Create ticket
+async def create_ticket(ctx, type_name):
+    guild = ctx.guild
+    category = guild.get_channel(STAFF_TICKETS_CATEGORY)
+    name = f"{ctx.author.name}-{type_name.lower()}"
+    overwrites = {
+        guild.default_role: discord.PermissionOverwrite(view_channel=False),
+        ctx.author: discord.PermissionOverwrite(view_channel=True, send_messages=True)
+    }
+    # staff role
+    staff_role = get(guild.roles, id=STAFF_ROLE_ID)
+    overwrites[staff_role] = discord.PermissionOverwrite(view_channel=True, send_messages=True)
+    chan = await guild.create_text_channel(name, category=category, overwrites=overwrites)
+
+    await ctx.send(f"✅ Ticket created: {chan.mention}", ephemeral=True)
+    return chan
+
+# Claim buttons
+class Buttons(discord.ui.View):
+    def __init__(self, author):
+        super().__init__(timeout=None)
+        self.author = author
+
+    @discord.ui.button(label="Claim Points", style=discord.ButtonStyle.green)
+    async def claim(self, button, interaction):
+        if interaction.user.id != self.author.id:
+            return await interaction.response.send_message("Not yours.", ephemeral=True)
+        chan = await create_ticket(interaction, "claim")
+        # fetch claim message
+        msg = await bot.get_channel(STAFF_REWARDS_CHANNEL).fetch_message(CLAIM_MESSAGE_ID)
+        seller = get(interaction.guild.roles, id=SELLER_ROLE_ID).mention
+        await chan.send(f"**{seller}**, **<@{interaction.user.id}> has claimed points!**")
+        await chan.send(embed=msg.embeds[0])
+    
+    @discord.ui.button(label="Proof of Points", style=discord.ButtonStyle.blurple)
+    async def proof(self, button, interaction):
+        if interaction.user.id != self.author.id:
+            return await interaction.response.send_message("Not yours.", ephemeral=True)
+        chan = await create_ticket(interaction, "proof")
+        await chan.send(f"**{interaction.user.mention}**, send image proof or add customer for reference.")
+        # dropdown
+        select = PointsSelect(interaction.user.id)
+        await chan.send("Select points:", view=select)
+
+
+class PointsSelect(discord.ui.View):
+    def __init__(self, uid):
+        super().__init__(timeout=None)
+        self.uid = uid
+        opts = [discord.SelectOption(label=str(i), value=str(i)) for i in range(1,11)]
+        self.select = discord.ui.Select(placeholder="Choose points", options=opts)
+        self.select.callback = self.on_select
+        self.add_item(self.select)
+
+    async def on_select(self, interaction):
+        sel = int(self.select.values[0])
+        await interaction.response.send_message("Waiting for admin to confirm...", view=ConfirmButtons(self.uid, sel), ephemeral=False)
+        self.stop()
+
+class ConfirmButtons(discord.ui.View):
+    def __init__(self, uid, sel):
+        super().__init__(timeout=None)
+        self.uid = uid
+        self.sel = sel
+
+    @discord.ui.button(label="Confirm", style=discord.ButtonStyle.green)
+    async def confirm(self, b, interaction):
+        if not interaction.user.guild_permissions.administrator:
+            return await interaction.response.send_message("Admins only", ephemeral=True)
+        user_points[self.uid] = user_points.get(self.uid, 0) + self.sel
+        await interaction.response.send_message(f"✅ Added {self.sel} points.")
+        self.stop()
+
+    @discord.ui.button(label="Deny", style=discord.ButtonStyle.red)
+    async def deny(self, b, interaction):
+        if not interaction.user.guild_permissions.administrator:
+            return await interaction.response.send_message("Admins only", ephemeral=True)
+        await interaction.response.send_message("❌ Denied.")
+        self.stop()
+
+
+# Entry command
+@bot.command()
+async def ticket(ctx):
+    view = Buttons(ctx.author)
+    await ctx.send("Choose type:", view=view, ephemeral=True)
+
+
+# Points command
+@bot.command()
+async def points(ctx, user: discord.Member=None):
+    if STAFF_ROLE_ID not in [r.id for r in ctx.author.roles]:
+        return await ctx.send("❌ Staff only.")
+    target = user or ctx.author
+    pts = user_points.get(target.id, 0)
+    await ctx.send(f"{target.mention} has **{pts}** points.")
+
 bot.run(TOKEN)
