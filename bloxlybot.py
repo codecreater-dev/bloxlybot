@@ -245,7 +245,8 @@ async def create_ticket_channel(interaction: discord.Interaction, ticket_type: s
             await channel.send("⚠️ Failed to fetch claim embed.")
 
     elif ticket_type == "proof":
-        await channel.send(f"**{interaction.user.mention}**, send image proof or add a customer in this ticket to vouch for you.")
+    await channel.send(f"**{interaction.user.mention}**, send image proof or add a customer in this ticket to vouch for you.")
+    await channel.send("Select the number of points to request:", view=PointDropdown(interaction.user.id))
 
     elif ticket_type == "support":
         await channel.send(f"**{interaction.user.mention}**, please explain your issue (ban reason, help, etc).")
@@ -254,6 +255,50 @@ async def create_ticket_channel(interaction: discord.Interaction, ticket_type: s
         await channel.send(f"📦 Ticket opened by <@{interaction.user.id}> (seller stock).")
 
     return channel
+
+class PointDropdown(discord.ui.View):
+    def __init__(self, user_id):
+        super().__init__(timeout=None)
+        self.user_id = user_id
+        self.add_item(discord.ui.Select(
+            placeholder="Select points (1–10)",
+            options=[discord.SelectOption(label=str(i), value=str(i)) for i in range(1, 11)],
+            custom_id="point_select"
+        ))
+
+    @discord.ui.select(custom_id="point_select")
+    async def select_callback(self, interaction: discord.Interaction, select: discord.ui.Select):
+        if interaction.user.id != self.user_id:
+            return await interaction.response.send_message("❌ Only the ticket creator can select points.", ephemeral=True)
+
+        selected_points = int(select.values[0])
+        await interaction.response.send_message(
+            f"⏳ You selected **{selected_points}** points. Waiting for admin to confirm...",
+            view=PointConfirmButtons(self.user_id, selected_points)
+        )
+
+class PointConfirmButtons(discord.ui.View):
+    def __init__(self, user_id, value):
+        super().__init__(timeout=None)
+        self.user_id = user_id
+        self.value = value
+
+    @discord.ui.button(label="✅ Confirm", style=discord.ButtonStyle.green)
+    async def confirm(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if not interaction.user.guild_permissions.administrator:
+            return await interaction.response.send_message("❌ Only admins can confirm.", ephemeral=True)
+
+        user_points[self.user_id] = user_points.get(self.user_id, 0) + self.value
+        await interaction.response.send_message(
+            f"✅ {self.value} points confirmed for <@{self.user_id}>.\nTotal: **{user_points[self.user_id]}** points.",
+            ephemeral=False
+        )
+
+    @discord.ui.button(label="❌ Deny", style=discord.ButtonStyle.red)
+    async def deny(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if not interaction.user.guild_permissions.administrator:
+            return await interaction.response.send_message("❌ Only admins can deny.", ephemeral=True)
+        await interaction.response.send_message("❌ Request denied.", ephemeral=False)
 
 # ====== Ticket Views ======
 class ClaimButton(discord.ui.View):
@@ -365,5 +410,12 @@ async def close(ctx):
         await archive_channel.send(f"📄 Transcript for `{ctx.channel.name}`", file=file)
 
     await ctx.send(f"🔒 Ticket closed by {ctx.author.mention}. Transcript archived.")
+
+@bot.command()
+async def points(ctx, member: discord.Member = None):
+    """Shows your or another user's total confirmed points."""
+    target = member or ctx.author
+    total = user_points.get(target.id, 0)
+    await ctx.send(f"📊 **{target.mention}** has **{total}** points.")
 
 bot.run(TOKEN)
