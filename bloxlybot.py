@@ -18,6 +18,7 @@ intents.message_content = True
 
 bot = commands.Bot(command_prefix='!', intents=intents)
 
+# — Original server links —
 PRIVATE_SERVER_LINKS = [
     "https://www.roblox.com/share?code=7cbd27e134dc14419dc6f59f0db4fae2&type=Server",
     "https://www.roblox.com/share?code=c06c4e3ceb7bb644bfd8af298eb18d25&type=Server",
@@ -136,36 +137,21 @@ async def payment(ctx):
         ),
         color=0xff0000
     )
-
     embed.add_field(
         name="__**━━ <:paypal:1388958258559189137> PAYPAL ━━**__",
-        value=(
-            "⚠️ **DO NOT PUT ANYTHING IN THE PAYMENT NOTE!**\n\n"
-            "**Paypal:** **[Click Here](https://www.paypal.me/josephc2421)**\n"
-        ),
+        value="⚠️ **DO NOT PUT ANYTHING IN THE PAYMENT NOTE!**\n\n**[Click Here](https://www.paypal.me/josephc2421)**",
         inline=False
     )
-
     embed.add_field(
         name="__**━━ <:cashapp:1388957465474764950> CASHAPP ━━**__",
-        value=(
-            "⚠️ **WHEN PAYING:**\n"
-            "➡️ **DO NOT PUT ANYTHING IN THE NOTE**\n"
-            "➡️ **ONLY PUT YOUR TOTAL AMOUNT**\n\n"
-            "**[CLICK HERE TO PAY VIA CASHAPP](https://cash.app/$bloxlymarket)**\n\u200b"
-        ),
+        value="⚠️ **WHEN PAYING:**\n➡️ **DO NOT PUT ANYTHING IN THE NOTE**\n➡️ **ONLY PUT YOUR TOTAL AMOUNT**\n\n**[Click Here](https://cash.app/$bloxlymarket)**",
         inline=False
     )
-
     embed.add_field(
         name="__**━━ 🛒 WEBSITE STORE ━━**__",
-        value=(
-            "⚠️ **ONLY USE THE WEBSITE IF YOU DON'T HAVE OTHER PAYMENT OPTIONS**\n\n"
-            "**[BloxlyMart Store](https://payhip.com/BloxlyMarket)**\n\u200b"
-        ),
+        value="⚠️ **ONLY USE IF NO OTHER PAYMENT OPTIONS**\n\n**[BloxlyMart Store](https://payhip.com/BloxlyMarket)**",
         inline=False
     )
-
     await ctx.send(embed=embed)
 
 @bot.command()
@@ -175,14 +161,10 @@ async def cbverify(ctx):
         title="CANDY BLOSSOM VERIFICATION STEPS",
         description=(
             "Please follow **ALL** of the steps below to verify your Candy Blossom account before proceeding:\n\n"
-            "**1️⃣ Send a screenshot of the Candy Blossom account settings.**\n"
-            "This should include the username and account info.\n\n"
-            "**2️⃣ Send a screenshot of you logged into the account inside the game 'Grow a Garden'.**\n"
-            "Make sure the **Candy Blossom tree** is clearly visible in the image.\n\n"
-            "**3️⃣ Once both screenshots are sent, ping the seller(s) in this ticket.**\n"
-            "Use `@wonder`, `@lemonade`, or your assigned seller's tag.\n\n"
-            "**4️⃣ Please wait patiently for verification.** Once verified, you will be allowed to proceed with changing the email linked to the Candy Blossom account.\n\n"
-            "⚠️ Make sure all screenshots are **clear and unedited.** Verification may be delayed if instructions are not followed properly."
+            "1️⃣ Send a screenshot of the Candy Blossom account settings.\n"
+            "2️⃣ Send a screenshot inside 'Grow a Garden' with the tree visible.\n"
+            "3️⃣ Ping your seller (`@wonder` / `@lemonade`).\n"
+            "4️⃣ Wait for verification."
         ),
         color=0x5cdb95
     )
@@ -217,6 +199,7 @@ SELLER_ROLE_ID         = 1383653061632983090
 STAFF_ROLE_ID          = 1394346456546152528
 user_points = {}
 
+# — Views for ticket buttons —
 class ClaimButton(discord.ui.View):
     @discord.ui.button(label="Open Claim Ticket", style=discord.ButtonStyle.green)
     async def open_claim(self, interaction, button):
@@ -227,18 +210,32 @@ class ProofButton(discord.ui.View):
     async def open_proof(self, interaction, button):
         await create_ticket_channel(interaction, "proof")
 
+class StockModal(discord.ui.Modal):
+    def __init__(self):
+        super().__init__(title="Stock Request")
+        self.add_item(discord.ui.InputText(
+            label="Pet Amount/Request",
+            placeholder="Specify amount of pets or type"
+        ))
+
+    async def callback(self, interaction: discord.Interaction):
+        # after user submits modal, create channel & post their request
+        channel = await create_ticket_channel(interaction, "stock")
+        await channel.send(f"**{interaction.user.mention}** requests stock: {self.children[0].value}")
+
 class StockButton(discord.ui.View):
     @discord.ui.button(label="Open Stock Ticket", style=discord.ButtonStyle.gray)
     async def open_stock(self, interaction, button):
         if SELLER_ROLE_ID not in [r.id for r in interaction.user.roles]:
-            return await interaction.response.send_message("❌ Only sellers can open stock tickets.", ephemeral=True)
-        await create_ticket_channel(interaction, "stock")
+            return await interaction.response.send_message("❌ You do not have required role.", ephemeral=True)
+        await interaction.response.send_modal(StockModal())
 
 class SupportButton(discord.ui.View):
     @discord.ui.button(label="Open Support Ticket", style=discord.ButtonStyle.red)
     async def open_support(self, interaction, button):
         await create_ticket_channel(interaction, "support")
 
+# — Ticket creation helper —
 async def create_ticket_channel(interaction: discord.Interaction, ticket_type: str):
     guild    = interaction.guild
     category = discord.utils.get(guild.categories, id=STAFF_TICKETS_CATEGORY)
@@ -255,27 +252,15 @@ async def create_ticket_channel(interaction: discord.Interaction, ticket_type: s
         staff_role:           discord.PermissionOverwrite(view_channel=True)
     }
 
-    if ticket_type == "stock":
-        seller = discord.utils.get(guild.roles, id=SELLER_ROLE_ID)
-        if not seller:
-            return await interaction.response.send_message("❌ Seller role not found.", ephemeral=True)
-        overwrites = {
-            guild.default_role: discord.PermissionOverwrite(view_channel=False),
-            interaction.user:     discord.PermissionOverwrite(view_channel=True),
-            seller:               discord.PermissionOverwrite(view_channel=True)
-        }
-
     channel = await guild.create_text_channel(
         name=f"{interaction.user.name.lower()}-{ticket_type}",
         category=category,
         overwrites=overwrites
     )
     await interaction.response.send_message(f"✅ Ticket created: {channel.mention}", ephemeral=True)
+    return channel
 
-    if ticket_type == "proof":
-        await channel.send(f"**{interaction.user.mention}**, send proof or refer a customer.")
-        await channel.send("Select points:", view=PointDropdown(interaction.user.id))
-
+# — Dropdown & confirmation for proof tickets —
 class PointDropdown(discord.ui.View):
     def __init__(self, user_id):
         super().__init__(timeout=None)
@@ -289,9 +274,12 @@ class PointDropdown(discord.ui.View):
     @discord.ui.select(custom_id="point_select")
     async def select_callback(self, interaction, select):
         if interaction.user.id != self.user_id:
-            return(await interaction.response.send_message("❌ Only the ticket creator can select points.", ephemeral=True))
+            return await interaction.response.send_message("❌ Only the ticket creator can select points.", ephemeral=True)
         value = int(select.values[0])
-        await interaction.response.send_message(f"⏳ You selected **{value}** points. Waiting for admin...", view=PointConfirmButtons(self.user_id, value))
+        await interaction.response.send_message(
+            f"⏳ You selected **{value}** points. Waiting for admin...",
+            view=PointConfirmButtons(self.user_id, value)
+        )
 
 class PointConfirmButtons(discord.ui.View):
     def __init__(self, user_id, value):
@@ -302,34 +290,41 @@ class PointConfirmButtons(discord.ui.View):
     @discord.ui.button(label="✅ Confirm", style=discord.ButtonStyle.green)
     async def confirm(self, interaction, button):
         if not interaction.user.guild_permissions.administrator:
-            return(await interaction.response.send_message("❌ Only admins can confirm.", ephemeral=True))
+            return await interaction.response.send_message("❌ Only admins can confirm.", ephemeral=True)
         user_points[self.user_id] = user_points.get(self.user_id, 0) + self.value
-        await interaction.response.send_message(f"✅ {self.value} points confirmed for <@{self.user_id}>. Total: **{user_points[self.user_id]}**.")
+        await interaction.response.send_message(
+            f"✅ {self.value} points confirmed for <@{self.user_id}>. Total: **{user_points[self.user_id]}**."
+        )
 
     @discord.ui.button(label="❌ Deny", style=discord.ButtonStyle.red)
     async def deny(self, interaction, button):
         if not interaction.user.guild_permissions.administrator:
-            return(await interaction.response.send_message("❌ Only admins can deny.", ephemeral=True))
+            return await interaction.response.send_message("❌ Only admins can deny.", ephemeral=True)
         await interaction.response.send_message("❌ Request denied.")
 
+# — Ticket commands —
 @bot.command()
 async def ticket(ctx):
     try:
         await ctx.message.delete()
     except discord.Forbidden:
         pass
-    await ctx.send("✅ Ticket menu has been posted to staff channel. Use the buttons there to open tickets.")
+    await ctx.send(
+        "✅ Ticket menu has been posted to staff channel. Use buttons there to open tickets."
+    )
 
 @bot.command()
 async def close(ctx):
     if not isinstance(ctx.channel, discord.TextChannel):
         return await ctx.send("❌ This command can only be used in ticket channels.")
     guild = ctx.guild
+    # lock & remove non-admins
     await ctx.channel.set_permissions(guild.default_role, view_channel=False)
     for target in ctx.channel.overwrites:
         if isinstance(target, discord.Member) and not target.guild_permissions.administrator:
             await ctx.channel.set_permissions(target, overwrite=None)
     await ctx.channel.edit(name="closed")
+    # transcript
     transcript = io.StringIO()
     async for msg in ctx.channel.history(limit=1000, oldest_first=True):
         ts = msg.created_at.strftime('%Y-%m-%d %H:%M:%S')
@@ -343,27 +338,26 @@ async def close(ctx):
         await archive.send(f"📄 Transcript for `{ctx.channel.name}`", file=file)
     await ctx.send(f"🔒 Ticket closed by {ctx.author.mention}. Transcript archived.")
 
-@bot.command()
-@commands.has_permissions(administrator=True)
-async def delete(ctx):
-    if not isinstance(ctx.channel, discord.TextChannel):
-        return await ctx.send("❌ This command must be used inside a ticket channel.")
-    await ctx.send("🧹 Deleting this ticket in 3 seconds...")
-    await asyncio.sleep(3)
-    await ctx.channel.delete()
+# — Give/Remove points commands —
+@bot.group(invoke_without_command=True)
+async def give(ctx):
+    await ctx.send("Usage: `!give points <amount> @user`")
 
-@bot.command()
-async def points(ctx, member: discord.Member=None):
-    target = member or ctx.author
-    total = user_points.get(target.id, 0)
-    await ctx.send(f"📊 **{target.mention}** has **{total}** points.")
-
-@bot.command()
+@give.command(name="points")
 @commands.has_permissions(administrator=True)
-async def add(ctx, member: discord.Member, amount: int):
-    if amount <= 0:
-        return await ctx.send("❌ Please provide a positive number of points to add.")
+async def give_points(ctx, amount: int, member: discord.Member):
     user_points[member.id] = user_points.get(member.id, 0) + amount
-    await ctx.send(f"✅ Added **{amount}** points to {member.mention}. Total: **{user_points[member.id]}**.")
+    await ctx.send(f"✅ Gave **{amount}** points to {member.mention}. New total: **{user_points[member.id]}**")
+
+@bot.group(invoke_without_command=True)
+async def remove(ctx):
+    await ctx.send("Usage: `!remove points <amount> @user`")
+
+@remove.command(name="points")
+@commands.has_permissions(administrator=True)
+async def remove_points(ctx, amount: int, member: discord.Member):
+    user_points[member.id] = user_points.get(member.id, 0) - amount
+    await ctx.send(f"✅ Removed **{amount}** points from {member.mention}. New total: **{user_points[member.id]}**")
 
 bot.run(TOKEN)
+
