@@ -231,9 +231,28 @@ async def create_ticket_channel(interaction: discord.Interaction, ticket_type: s
             discord.utils.get(guild.roles, id=SELLER_ROLE_ID): discord.PermissionOverwrite(view_channel=True, send_messages=True)
         }
 
-    channel = await guild.create_text_channel(name, category=category, overwrites=overwrites)
+    channel = await guild.create_text_channel(name=name, category=category, overwrites=overwrites)
     await interaction.response.send_message(f"✅ Ticket created: {channel.mention}", ephemeral=True)
-    await channel.send(f"**<@{interaction.user.id}>**, thank you for opening a `{ticket_type}` ticket.")
+
+    # 📥 Auto Message by Type
+    if ticket_type == "claim":
+        claim_msg_channel = guild.get_channel(1394342185637515385)
+        try:
+            claim_msg = await claim_msg_channel.fetch_message(1394370483545309234)
+            await channel.send(f"**<@&{SELLER_ROLE_ID}>** — New claim by <@{interaction.user.id}>")
+            await channel.send(embed=claim_msg.embeds[0])
+        except:
+            await channel.send("⚠️ Failed to fetch claim embed.")
+
+    elif ticket_type == "proof":
+        await channel.send(f"**{interaction.user.mention}**, send image proof or add a customer in this ticket to vouch for you.")
+
+    elif ticket_type == "support":
+        await channel.send(f"**{interaction.user.mention}**, please explain your issue (ban reason, help, etc).")
+
+    elif ticket_type == "stock":
+        await channel.send(f"📦 Ticket opened by <@{interaction.user.id}> (seller stock).")
+
     return channel
 
 # ====== Ticket Views ======
