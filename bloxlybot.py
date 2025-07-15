@@ -5,14 +5,27 @@ import random
 import asyncio
 import time
 
-# 1) Define intents and instantiate the Bot
+# 1) Define your intents and instantiate the Bot
 intents = discord.Intents.default()
 intents.members = True
 intents.message_content = True
 
 bot = commands.Bot(command_prefix='!', intents=intents)
 
-# 2) Your constants
+# 2) Load your Cog with error handling
+try:
+    bot.load_extension('ticket_module')
+    print("✅ Loaded extension 'ticket_module'")
+except Exception as e:
+    print(f"❌ Failed to load extension 'ticket_module': {e}")
+
+# 3) Token retrieval
+TOKEN = os.getenv("TOKEN")
+if not TOKEN:
+    print("❌ ERROR: Bot token not found in environment variables.")
+    exit(1)
+
+# Constants
 REFRESH_TIME = 300  # 5 minutes
 PRIVATE_SERVER_LINKS = [
     "https://www.roblox.com/share?code=a1103eed2b8d794197bdeb3c4503d788&type=Server",
@@ -23,19 +36,17 @@ PRIVATE_SERVER_LINKS = [
     "https://www.roblox.com/share?code=ef081ea38ae9984cba1312ba2f5bd354&type=Server",
 ]
 used_links = {}
-
 VOUCHES_CHANNEL_ID = 1378129031202865162
 ORDER_CHANNEL_ID   = 1378128360278065358
 PRICES_CHANNEL_ID  = 1379768871191318548
 PRICES_MESSAGE_ID  = 1394163381442969630
 
-
-# 3) Events and commands (exactly as before)
+# 4) Events
 @bot.event
 async def on_ready():
     print(f'✅ Bot is online as {bot.user} (ID: {bot.user.id})')
     print("🔌 Loaded extensions:", list(bot.extensions.keys()))
-    print("🛠️ Registered cogs:",    list(bot.cogs.keys()))
+    print("🛠️ Registered cogs:", list(bot.cogs.keys()))
     bot.loop.create_task(clean_used_links())
 
 @bot.event
@@ -59,6 +70,7 @@ async def on_message(message):
         await message.add_reaction("❤️")
     await bot.process_commands(message)
 
+# 5) Permissions decorator
 def admin_only():
     async def predicate(ctx):
         if ctx.command.name in ["payment", "prices"]:
@@ -69,24 +81,28 @@ def admin_only():
         return False
     return commands.check(predicate)
 
+# 6) Commands
 @bot.command()
 @admin_only()
 async def gardenps(ctx):
     now = time.time()
-    avail = [
+    available = [
         link for link in PRIVATE_SERVER_LINKS
         if link not in used_links or now - used_links[link] > REFRESH_TIME
     ]
-    if not avail:
+
+    if not available:
         return await ctx.send("⏳ All private server links are in use. Please try again shortly.")
-    choice = random.choice(avail)
-    used_links[choice] = now
+
+    chosen = random.choice(available)
+    used_links[chosen] = now
+
     embed = discord.Embed(
         title="✅ Join the Private Server",
         description=(
             "Click the link below or copy it manually:\n"
-            f"```{choice}```\n"
-            f"🔗 [Join Server]({choice})"
+            f"```{chosen}```\n"
+            f"🔗 [Join Server]({chosen})"
         ),
         color=0x2ecc71
     )
@@ -99,8 +115,8 @@ async def pslist(ctx):
     lines = []
     for link in PRIVATE_SERVER_LINKS:
         if link in used_links:
-            left = max(0, REFRESH_TIME - (now - used_links[link]))
-            lines.append(f"❌ {link} (Refresh in {int(left)}s)")
+            time_left = max(0, REFRESH_TIME - (now - used_links[link]))
+            lines.append(f"❌ {link} (Refresh in {int(time_left)}s)")
         else:
             lines.append(f"✅ {link} (Available)")
     await ctx.send("\n".join(lines))
@@ -111,8 +127,8 @@ async def prices(ctx):
     if not channel:
         return await ctx.send("❌ Could not find the prices channel.")
     try:
-        msg = await channel.fetch_message(PRICES_MESSAGE_ID)
-        await ctx.send(msg.content)
+        message = await channel.fetch_message(PRICES_MESSAGE_ID)
+        await ctx.send(message.content)
     except Exception:
         await ctx.send("❌ Unable to fetch prices message.")
 
@@ -134,7 +150,8 @@ async def payment(ctx):
         value=(
             "⚠️ **DO NOT PUT ANYTHING IN THE PAYMENT NOTE!**\n\n"
             "**Paypal:** **[Click Here](https://www.paypal.me/josephc2421)**\n"
-        ), inline=False
+        ),
+        inline=False
     )
     embed.add_field(
         name="__**━━ <:cashapp:1388957465474764950> CASHAPP ━━**__",
@@ -143,14 +160,16 @@ async def payment(ctx):
             "➡️ **DO NOT PUT ANYTHING IN THE NOTE**\n"
             "➡️ **ONLY PUT YOUR TOTAL AMOUNT**\n\n"
             "**[CLICK HERE TO PAY VIA CASHAPP](https://cash.app/$bloxlymarket)**\n\u200b"
-        ), inline=False
+        ),
+        inline=False
     )
     embed.add_field(
         name="__**━━ 🛒 WEBSITE STORE ━━**__",
         value=(
             "⚠️ **ONLY USE THE WEBSITE IF YOU DON'T HAVE OTHER PAYMENT OPTIONS**\n\n"
             "**[BloxlyMart Store](https://payhip.com/BloxlyMarket)**\n\u200b"
-        ), inline=False
+        ),
+        inline=False
     )
     await ctx.send(embed=embed)
 
@@ -164,11 +183,11 @@ async def cbverify(ctx):
             "**1️⃣ Send a screenshot of the Candy Blossom account settings.**\n"
             "This should include the username and account info.\n\n"
             "**2️⃣ Send a screenshot of you logged into the account inside the game 'Grow a Garden'.**\n"
-            "Make sure the **Candy Blossom tree** is clearly visible.\n\n"
-            "**3️⃣ Once both screenshots are sent, ping the seller(s).**\n"
+            "Make sure the **Candy Blossom tree** is clearly visible in the image.\n\n"
+            "**3️⃣ Once both screenshots are sent, ping the seller(s) in this ticket.**\n"
             "Use `@wonder`, `@lemonade`, or your assigned seller's tag.\n\n"
-            "**4️⃣ Please wait patiently for verification.**\n"
-            "Verification may be delayed if instructions are not followed."
+            "**4️⃣ Please wait patiently for verification.** Once verified, you will be allowed to proceed with changing the email linked to the Candy Blossom account.\n\n"
+            "⚠️ Make sure all screenshots are **clear and unedited.** Verification may be delayed if instructions are not followed properly."
         ),
         color=0x5cdb95
     )
@@ -186,6 +205,7 @@ async def cmds(ctx):
     ]
     await ctx.send("**Available Commands:**\n" + "\n".join(cmds_list))
 
+# 7) Background task
 async def clean_used_links():
     while True:
         now = time.time()
@@ -194,22 +214,5 @@ async def clean_used_links():
                 del used_links[link]
         await asyncio.sleep(60)
 
-
-# 4) Async entrypoint so we can await load_extension()
-async def main():
-    TOKEN = os.getenv("TOKEN")
-    if not TOKEN:
-        print("❌ ERROR: Bot token not found in environment variables.")
-        return
-
-    # properly await the coroutine
-    try:
-        await bot.load_extension('ticket_module')
-        print("✅ Loaded extension 'ticket_module'")
-    except Exception as e:
-        print(f"❌ Failed to load extension 'ticket_module': {e}")
-
-    await bot.start(TOKEN)
-
-if __name__ == '__main__':
-    asyncio.run(main())
+# 8) Run
+bot.run(TOKEN)
