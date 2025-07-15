@@ -5,6 +5,8 @@ from discord.ext import commands
 import random
 import asyncio
 import time
+import ticket_module  # ensures Python can find the Cog
+bot.load_extension('ticket_module')
 
 TOKEN = os.getenv("TOKEN")
 
