@@ -143,10 +143,12 @@ class TicketModule(commands.Cog):
         self.bot = bot
         # …
 
-def setup(bot):
-    bot.add_cog(TicketModule(bot))
-    print("✅ [ticket_module] Cog setup() called, TicketModule added")
+# ticket_module.py (at the end of the file)
 
+async def setup(bot):
+    # register the cog (await the coroutine!)
+    await bot.add_cog(TicketModule(bot))
+    print("✅ [ticket_module] Cog setup() called, TicketModule added")
 
 # === INTEGRATION INTO BLOXLYBOT ===
 # 1. Place this file as 'ticket_module.py' alongside your bloxlybot's main script.
