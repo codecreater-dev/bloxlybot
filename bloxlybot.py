@@ -198,10 +198,11 @@ async def clean_used_links():
         await asyncio.sleep(60)
 
 # ————— Ticket system config —————
-STAFF_REWARDS_CHANNEL  = 1386706251030855740
-STAFF_TICKETS_CATEGORY = 1394578106127356036
-SELLER_ROLE_ID         = 1383653061632983090
-STAFF_ROLE_ID          = 1394346456546152528
+STAFF_REWARDS_CHANNEL    = 1394342185637515385
+STAFF_TICKETS_CATEGORY   = 1394578106127356036
+TICKET_ARCHIVE_CHANNEL   = 1379258013285744640
+SELLER_ROLE_ID           = 1383653061632983090
+STAFF_ROLE_ID            = 1394346456546152528
 
 # ————— Ticket Views —————
 class ClaimButton(discord.ui.View):
@@ -297,7 +298,6 @@ async def ticket(ctx):
         await ctx.message.delete()
     except:
         pass
-    # Notify users to use the staff channel buttons
     await ctx.send("✅ Ticket menu is in the staff channel. Use those buttons to open tickets.")
 
 @bot.command()
@@ -306,11 +306,10 @@ async def close(ctx):
         return await ctx.send("❌ This command can only be used in ticket channels.")
     guild = ctx.guild
     await ctx.channel.set_permissions(guild.default_role, view_channel=False)
-    for target in ctx.channel.members:
-        if not target.guild_permissions.administrator:
-            await ctx.channel.set_permissions(target, overwrite=None)
+    for member in ctx.channel.members:
+        if not member.guild_permissions.administrator:
+            await ctx.channel.set_permissions(member, overwrite=None)
     await ctx.channel.edit(name="closed")
-    # Archive transcript
     transcript = io.StringIO()
     async for m in ctx.channel.history(limit=1000, oldest_first=True):
         ts = m.created_at.strftime('%Y-%m-%d %H:%M:%S')
@@ -319,7 +318,7 @@ async def close(ctx):
         transcript.write(f"[{ts}] {auth}: {content}\n")
     transcript.seek(0)
     file = discord.File(transcript, filename=f"{ctx.channel.name}_transcript.txt")
-    archive = bot.get_channel(STAFF_REWARDS_CHANNEL)
+    archive = bot.get_channel(TICKET_ARCHIVE_CHANNEL)
     if archive:
         await archive.send(f"📄 Transcript for `{ctx.channel.name}`", file=file)
     open_tickets[:] = [t for t in open_tickets if t["id"] != ctx.channel.id]
