@@ -2,7 +2,7 @@ import io
 import os
 import json
 import discord
-from discord.ext import commands
+from discord.ext import commands, tasks
 import random
 import asyncio
 import time
@@ -20,23 +20,19 @@ bot = commands.Bot(command_prefix='!', intents=intents)
 # ————— Persistence setup —————
 POINTS_FILE  = "points.json"
 TICKETS_FILE = "open_tickets.json"
-
 if os.path.exists(POINTS_FILE):
     with open(POINTS_FILE, "r") as f:
         user_points = json.load(f)
 else:
     user_points = {}
-
 if os.path.exists(TICKETS_FILE):
     with open(TICKETS_FILE, "r") as f:
         open_tickets = json.load(f)
 else:
     open_tickets = []
-
 def save_points():
     with open(POINTS_FILE, "w") as f:
         json.dump(user_points, f)
-
 def save_tickets():
     with open(TICKETS_FILE, "w") as f:
         json.dump(open_tickets, f)
@@ -51,19 +47,19 @@ PRIVATE_SERVER_LINKS = [
     "https://www.roblox.com/share?code=c78a76c177dad84bb7db98308c6b11ce&type=Server",
 ]
 used_links      = {}
-REFRESH_TIME    = 300  # 5 minutes
+REFRESH_TIME    = 300  # seconds
 
-VOUCHES_CHANNEL_ID = 1378129031202865162
-ORDER_CHANNEL_ID   = 1378128360278065358
-PRICES_CHANNEL_ID  = 1379768871191318548
-PRICES_MESSAGE_ID  = 1394163381442969630
+VOUCHES_CHANNEL_ID    = 1378129031202865162
+ORDER_CHANNEL_ID      = 1378128360278065358
+PRICES_CHANNEL_ID     = 1379768871191318548
+PRICES_MESSAGE_ID     = 1394163381442969630
 
 # ————— Ticket system config —————
-STAFF_REWARDS_CHANNEL    = 1394342185637515385
-STAFF_TICKETS_CATEGORY   = 1394578106127356036
-TICKET_ARCHIVE_CHANNEL   = 1379258013285744640
-SELLER_ROLE_ID           = 1383653061632983090
-STAFF_ROLE_ID            = 1394346456546152528
+STAFF_REWARDS_CHANNEL  = 1394342185637515385
+STAFF_TICKETS_CATEGORY = 1394578106127356036
+TICKET_ARCHIVE_CHANNEL = 1386706251030855740
+SELLER_ROLE_ID         = 1383653061632983090
+STAFF_ROLE_ID          = 1394346456546152528
 
 # ————— Admin check helper —————
 def admin_only():
@@ -74,69 +70,50 @@ def admin_only():
         return False
     return commands.check(predicate)
 
-# ————— Refresh ticket menu on startup —————
+# ————— Ticket menu refresh on startup —————
 async def _refresh_ticket_embeds():
-    channel = bot.get_channel(STAFF_REWARDS_CHANNEL)
-    if not channel:
+    ch = bot.get_channel(STAFF_REWARDS_CHANNEL)
+    if not ch:
         print(f"⚠️ Staff-Rewards channel {STAFF_REWARDS_CHANNEL} not found.")
         return
-
-    # delete old embeds
-    async for m in channel.history(limit=50):
+    async for m in ch.history(limit=50):
         if m.author == bot.user and m.embeds:
-            try:
-                await m.delete()
-            except discord.Forbidden:
-                pass
+            try: await m.delete()
+            except: pass
+    await ch.send(embed=discord.Embed(
+        title="🎯 Claim Points",
+        description="Click to open a Claim ticket.",
+        color=0x2ecc71
+    ), view=ClaimButton())
+    await ch.send(embed=discord.Embed(
+        title="📷 Proof of Points",
+        description="Click to open a Proof ticket.",
+        color=0x3498db
+    ), view=ProofButton())
+    await ch.send(embed=discord.Embed(
+        title="📦 Stock (Sellers Only)",
+        description="Click to open a Stock ticket.",
+        color=0x95a5a6
+    ), view=StockButton())
+    await ch.send(embed=discord.Embed(
+        title="🛠️ Support / Ban Appeal",
+        description="Click to open a Support ticket.",
+        color=0xe74c3c
+    ), view=SupportButton())
 
-    # post fresh ticket buttons
-    await channel.send(
-        embed=discord.Embed(
-            title="🎯 Claim Points",
-            description="Click the button below to open a Claim ticket.",
-            color=0x2ecc71
-        ),
-        view=ClaimButton()
-    )
-    await channel.send(
-        embed=discord.Embed(
-            title="📷 Proof of Points",
-            description="Click the button below to open a Proof ticket.",
-            color=0x3498db
-        ),
-        view=ProofButton()
-    )
-    await channel.send(
-        embed=discord.Embed(
-            title="📦 Stock (Sellers Only)",
-            description="Click the button below to open a Stock ticket.",
-            color=0x95a5a6
-        ),
-        view=StockButton()
-    )
-    await channel.send(
-        embed=discord.Embed(
-            title="🛠️ Support / Ban Appeal",
-            description="Click the button below to open a Support ticket.",
-            color=0xe74c3c
-        ),
-        view=SupportButton()
-    )
-
-# ————— Background link-cleanup task —————
+# ————— Background task —————
+@tasks.loop(seconds=60)
 async def clean_used_links():
-    while True:
-        now = time.time()
-        for link in list(used_links):
-            if now - used_links[link] > REFRESH_TIME:
-                del used_links[link]
-        await asyncio.sleep(60)
+    now = time.time()
+    for link, ts in list(used_links.items()):
+        if now - ts > REFRESH_TIME:
+            del used_links[link]
 
-# ————— Bot events —————
+# ————— Events —————
 @bot.event
 async def on_ready():
-    print(f'✅ Bot is online as {bot.user} (ID: {bot.user.id})')
-    bot.loop.create_task(clean_used_links())
+    print(f'✅ Bot online as {bot.user}')
+    clean_used_links.start()
     await _refresh_ticket_embeds()
 
 @bot.event
@@ -144,13 +121,11 @@ async def on_member_join(member):
     order_ch = bot.get_channel(ORDER_CHANNEL_ID)
     vouch_ch = bot.get_channel(VOUCHES_CHANNEL_ID)
     if order_ch:
-        msg = await order_ch.send(f"🛍️ {member.mention} Buy Pets/Request Our Services Here! 🛍️")
-        await asyncio.sleep(5)
-        await msg.delete()
+        msg = await order_ch.send(f"🛍️ {member.mention} Buy Pets/Request Our Services Here!")
+        await asyncio.sleep(5); await msg.delete()
     if vouch_ch:
-        msg = await vouch_ch.send(f"🎉 {member.mention} Check Out Our Reputable Vouches! 🎉")
-        await asyncio.sleep(5)
-        await msg.delete()
+        msg = await vouch_ch.send(f"🎉 {member.mention} Check Out Our Reputable Vouches!")
+        await asyncio.sleep(5); await msg.delete()
 
 @bot.event
 async def on_message(message):
@@ -163,17 +138,15 @@ async def on_message(message):
 @admin_only()
 async def gardenps(ctx):
     now = time.time()
-    available = [l for l in PRIVATE_SERVER_LINKS if l not in used_links or now - used_links[l] > REFRESH_TIME]
-    if not available:
-        return await ctx.send("⏳ All private server links are in use. Please try again shortly.")
-    link = random.choice(available)
-    used_links[link] = now
-    embed = discord.Embed(
+    avail = [l for l in PRIVATE_SERVER_LINKS if l not in used_links or now - used_links[l] > REFRESH_TIME]
+    if not avail:
+        return await ctx.send("⏳ All private server links are in use.")
+    link = random.choice(avail); used_links[link] = now
+    await ctx.send(embed=discord.Embed(
         title="✅ Join the Private Server",
         description=f"```{link}```\n🔗 [Join Server]({link})",
         color=0x2ecc71
-    )
-    await ctx.send(embed=embed)
+    ))
 
 @bot.command()
 @admin_only()
@@ -191,8 +164,7 @@ async def pslist(ctx):
 @bot.command()
 async def prices(ctx):
     ch = bot.get_channel(PRICES_CHANNEL_ID)
-    if not ch:
-        return await ctx.send("❌ Could not find the prices channel.")
+    if not ch: return await ctx.send("❌ Could not find the prices channel.")
     try:
         msg = await ch.fetch_message(PRICES_MESSAGE_ID)
         await ctx.send(msg.content)
@@ -206,58 +178,36 @@ async def payment(ctx):
         description=(
             "**📢 IMPORTANT NOTICE**\n"
             "All payments **must** be sent as **'Friends & Family'**.\n"
-            "❌ If you send it as **'Goods & Services'**, your order **will not** be filled — **no exceptions**.\n\n"
-            "➡️ After paying, **ping your seller in this channel**.\n"
-            "Please be patient while your order is processed."
+            "❌ If you send it as **'Goods & Services'**, your order **will not** be filled."
         ),
         color=0xff0000
     )
-    embed.add_field(
-        name="__**━━ <:paypal:1388958258559189137> PAYPAL ━━**__",
-        value="⚠️ **DO NOT PUT ANYTHING IN THE PAYMENT NOTE!**\n\n**[Click Here](https://www.paypal.me/josephc2421)**",
-        inline=False
-    )
-    embed.add_field(
-        name="__**━━ <:cashapp:1388957465474764950> CASHAPP ━━**__",
-        value="⚠️ **ONLY PUT YOUR TOTAL AMOUNT**\n\n**[Click Here](https://cash.app/$bloxlymarket)**",
-        inline=False
-    )
-    embed.add_field(
-        name="__**━━ 🛒 WEBSITE STORE ━━**__",
-        value="⚠️ **ONLY USE THE WEBSITE IF YOU DON'T HAVE OTHER PAYMENT OPTIONS**\n\n**[BloxlyMart Store](https://payhip.com/BloxlyMarket)**",
-        inline=False
-    )
+    embed.add_field(name="PayPal", value="[Click Here](https://www.paypal.me/josephc2421)", inline=False)
+    embed.add_field(name="CashApp", value="[Click Here](https://cash.app/$bloxlymarket)", inline=False)
+    embed.add_field(name="Store", value="[BloxlyMart Store](https://payhip.com/BloxlyMarket)", inline=False)
     await ctx.send(embed=embed)
 
 @bot.command()
 async def cmds(ctx):
-    cmds_list = [
-        "!gardenps - Get a private server link (Admin only)",
-        "!pslist - View all PS links and cooldowns (Admin only)",
-        "!prices - Fetch prices message",
-        "!payment - Show payment instructions",
-        "!cmds - List all bot commands",
-        "!ticket - Open the ticket menu",
-        "!close - Close a ticket",
-        "!delete - Delete a closed ticket",
-        "!points - Show points",
-        "!give  - Give points (admin)",
-        "!remove - Remove points (admin)"
+    cmds = [
+        "!gardenps (admin)", "!pslist (admin)", "!prices", "!payment",
+        "!cmds", "!ticket", "!close", "!delete", "!points", "!points all", "!give", "!remove"
     ]
-    await ctx.send("**Available Commands:**\n" + "\n".join(cmds_list))
+    await ctx.send("**Commands:**\n" + "\n".join(cmds))
 
-# ————— Ticket Views —————
+# ————— Ticket Views & Logic —————
 class ClaimButton(discord.ui.View):
     @discord.ui.button(label="Open Claim Ticket", style=discord.ButtonStyle.green)
-    async def open_claim(self, interaction, button):
-        await create_ticket_channel(interaction, "claim")
+    async def open_claim(self, inter, btn):
+        chan = await create_ticket_channel(inter, "claim")
+        await chan.send(f"**{inter.user.mention}**, please describe your claim.")
 
 class ProofButton(discord.ui.View):
     @discord.ui.button(label="Open Proof Ticket", style=discord.ButtonStyle.blurple)
-    async def open_proof(self, interaction, button):
-        chan = await create_ticket_channel(interaction, "proof")
-        await chan.send(f"**{interaction.user.mention}**, upload proof or refer a customer.")
-        await chan.send("Select points:", view=PointDropdown(interaction.user.id))
+    async def open_proof(self, inter, btn):
+        chan = await create_ticket_channel(inter, "proof")
+        await chan.send(f"**{inter.user.mention}**, upload proof or refer a customer.")
+        await chan.send("Select points:", view=PointDropdown(inter.user.id))
 
 class StockModal(discord.ui.Modal):
     def __init__(self):
@@ -266,132 +216,125 @@ class StockModal(discord.ui.Modal):
             label="Pet Amount/Request",
             placeholder="Specify amount of pets or type"
         ))
-
-    async def callback(self, interaction):
-        chan = await create_ticket_channel(interaction, "stock")
-        await chan.send(f"{interaction.user.mention} requests stock: {self.children[0].value}")
+    async def callback(self, inter):
+        chan = await create_ticket_channel(inter, "stock")
+        await chan.send(f"{inter.user.mention} requests stock: {self.children[0].value}")
 
 class StockButton(discord.ui.View):
     @discord.ui.button(label="Open Stock Ticket", style=discord.ButtonStyle.gray)
-    async def open_stock(self, interaction, button):
-        if SELLER_ROLE_ID not in [r.id for r in interaction.user.roles]:
-            return await interaction.response.send_message("❌ You do not have the required role.", ephemeral=True)
-        await interaction.response.send_modal(StockModal())
+    async def open_stock(self, inter, btn):
+        if SELLER_ROLE_ID not in [r.id for r in inter.user.roles]:
+            return await inter.response.send_message("❌ You do not have the required role.", ephemeral=True)
+        await inter.response.send_modal(StockModal())
 
 class SupportButton(discord.ui.View):
     @discord.ui.button(label="Open Support Ticket", style=discord.ButtonStyle.red)
-    async def open_support(self, interaction, button):
-        await create_ticket_channel(interaction, "support")
+    async def open_support(self, inter, btn):
+        chan = await create_ticket_channel(inter, "support")
+        await chan.send(f"**{inter.user.mention}**, please explain your issue.")
 
 class PointDropdown(discord.ui.View):
-    def __init__(self, user_id):
+    def __init__(self, uid):
         super().__init__(timeout=None)
-        self.user_id = user_id
+        self.uid = uid
         self.add_item(discord.ui.Select(
             placeholder="Select points (1–10)",
-            options=[discord.SelectOption(label=str(i), value=str(i)) for i in range(1, 11)],
-            custom_id="point_select"
+            options=[discord.SelectOption(label=str(i), value=str(i)) for i in range(1,11)],
+            custom_id="pts"
         ))
+    @discord.ui.select(custom_id="pts")
+    async def select(self, inter, sel):
+        if inter.user.id != self.uid:
+            return await inter.response.send_message("❌ Only creator can select.", ephemeral=True)
+        v = int(sel.values[0])
+        await inter.response.send_message(f"⏳ {v} points selected. Waiting for admin…", view=PointConfirm(self.uid, v))
 
-    @discord.ui.select(custom_id="point_select")
-    async def select_callback(self, interaction, select):
-        if interaction.user.id != self.user_id:
-            return await interaction.response.send_message("❌ Only the ticket creator can select points.", ephemeral=True)
-        value = int(select.values[0])
-        await interaction.response.send_message(
-            f"⏳ You selected **{value}** points. Waiting for admin...",
-            view=PointConfirmButtons(self.user_id, value)
-        )
-
-class PointConfirmButtons(discord.ui.View):
-    def __init__(self, user_id, value):
+class PointConfirm(discord.ui.View):
+    def __init__(self, uid, v):
         super().__init__(timeout=None)
-        self.user_id = user_id
-        self.value   = value
-
+        self.uid, self.v = uid, v
     @discord.ui.button(label="✅ Confirm", style=discord.ButtonStyle.green)
-    async def confirm(self, interaction, button):
-        if not interaction.user.guild_permissions.administrator:
-            return await interaction.response.send_message("❌ Only admins can confirm.", ephemeral=True)
-        user_points[str(self.user_id)] = user_points.get(str(self.user_id), 0) + self.value
+    async def yes(self, inter, btn):
+        if not inter.user.guild_permissions.administrator:
+            return await inter.response.send_message("❌ Only admins.", ephemeral=True)
+        user_points[str(self.uid)] = user_points.get(str(self.uid),0) + self.v
         save_points()
-        await interaction.response.send_message(
-            f"✅ {self.value} points confirmed for <@{self.user_id}>. Total: **{user_points[str(self.user_id)]}**."
-        )
-
+        await inter.response.send_message(f"✅ {self.v} pts confirmed for <@{self.uid}>. Total: **{user_points[str(self.uid)]}**")
     @discord.ui.button(label="❌ Deny", style=discord.ButtonStyle.red)
-    async def deny(self, interaction, button):
-        if not interaction.user.guild_permissions.administrator:
-            return await interaction.response.send_message("❌ Only admins can deny.", ephemeral=True)
-        await interaction.response.send_message("❌ Request denied.")
+    async def no(self, inter, btn):
+        if not inter.user.guild_permissions.administrator:
+            return await inter.response.send_message("❌ Only admins.", ephemeral=True)
+        await inter.response.send_message("❌ Request denied.")
 
-# ————— Ticket helpers & commands —————
-async def create_ticket_channel(interaction: discord.Interaction, ticket_type: str):
-    guild    = interaction.guild
-    category = discord.utils.get(guild.categories, id=STAFF_TICKETS_CATEGORY)
-    staff    = discord.utils.get(guild.roles,      id=STAFF_ROLE_ID)
-    if not category or not staff:
+async def create_ticket_channel(interaction: discord.Interaction, ttype: str):
+    guild = interaction.guild
+    cat   = discord.utils.get(guild.categories, id=STAFF_TICKETS_CATEGORY)
+    staff = discord.utils.get(guild.roles,      id=STAFF_ROLE_ID)
+    if not cat or not staff:
         return await interaction.response.send_message("❌ Ticket setup error.", ephemeral=True)
-    overwrites = {
+    ow = {
         guild.default_role: discord.PermissionOverwrite(view_channel=False),
         interaction.user:   discord.PermissionOverwrite(view_channel=True),
         staff:              discord.PermissionOverwrite(view_channel=True)
     }
-    chan = await guild.create_text_channel(
-        f"{interaction.user.name}-{ticket_type}",
-        category=category,
-        overwrites=overwrites
-    )
-    open_tickets.append({"id": chan.id, "type": ticket_type, "owner": interaction.user.id})
+    chan = await guild.create_text_channel(f"{interaction.user.name}-{ttype}", category=cat, overwrites=ow)
+    open_tickets.append({"id": chan.id, "type": ttype, "owner": interaction.user.id})
     save_tickets()
-    await interaction.response.send_message(
-        f"✅ {ticket_type.capitalize()} ticket created: {chan.mention}",
-        ephemeral=True
-    )
+    await interaction.response.send_message(f"✅ {ttype.capitalize()} ticket created: {chan.mention}", ephemeral=True)
     return chan
 
-@bot.command()
-async def ticket(ctx):
-    try:
-        await ctx.message.delete()
-    except:
-        pass
-    await ctx.send("✅ Ticket menu is in the staff channel. Use those buttons to open tickets.")
+# ————— Close with embed & buttons —————
+class CloseTicketView(discord.ui.View):
+    def __init__(self, chan):
+        super().__init__(timeout=None)
+        self.chan = chan
+
+    @discord.ui.button(label="Archive", style=discord.ButtonStyle.green)
+    async def archive(self, inter, btn):
+        if inter.channel != self.chan or not inter.user.guild_permissions.administrator:
+            return await inter.response.send_message("❌ Cannot archive.", ephemeral=True)
+        # lock & archive
+        guild = self.chan.guild
+        await self.chan.set_permissions(guild.default_role, view_channel=False)
+        for m in self.chan.members:
+            if not m.guild_permissions.administrator:
+                await self.chan.set_permissions(m, overwrite=None)
+        await self.chan.edit(name="closed")
+        # transcript
+        tf = io.StringIO()
+        async for msg in self.chan.history(limit=1000, oldest_first=True):
+            ts = msg.created_at.strftime('%Y-%m-%d %H:%M:%S')
+            author = f"{msg.author.name}#{msg.author.discriminator}"
+            tf.write(f"[{ts}] {author}: {msg.content or '[Attachment]'}\n")
+        tf.seek(0)
+        file = discord.File(tf, filename=f"{self.chan.name}_transcript.txt")
+        arc = bot.get_channel(TICKET_ARCHIVE_CHANNEL)
+        if arc:
+            await arc.send(f"📄 Transcript for `{self.chan.name}`", file=file)
+        open_tickets[:] = [t for t in open_tickets if t["id"] != self.chan.id]
+        save_tickets()
+        await inter.response.send_message("🔒 Ticket archived.", ephemeral=True)
+
+    @discord.ui.button(label="Delete", style=discord.ButtonStyle.red)
+    async def delete(self, inter, btn):
+        if inter.channel != self.chan or not inter.user.guild_permissions.administrator:
+            return await inter.response.send_message("❌ Cannot delete.", ephemeral=True)
+        await inter.response.send_message("🧹 Deleting ticket in 3s…", ephemeral=True)
+        await asyncio.sleep(3)
+        await self.chan.delete()
 
 @bot.command()
 async def close(ctx):
     if not isinstance(ctx.channel, discord.TextChannel):
-        return await ctx.send("❌ This command can only be used in ticket channels.")
-    guild = ctx.guild
-    await ctx.channel.set_permissions(guild.default_role, view_channel=False)
-    for member in ctx.channel.members:
-        if not member.guild_permissions.administrator:
-            await ctx.channel.set_permissions(member, overwrite=None)
-    await ctx.channel.edit(name="closed")
+        return await ctx.send("❌ Use this in a ticket channel.")
+    embed = discord.Embed(
+        title="Ticket Options",
+        description="Choose an action below:",
+        color=0x3498db
+    )
+    await ctx.send(embed=embed, view=CloseTicketView(ctx.channel))
 
-    transcript = io.StringIO()
-    async for m in ctx.channel.history(limit=1000, oldest_first=True):
-        ts = m.created_at.strftime('%Y-%m-%d %H:%M:%S')
-        auth = f"{m.author.name}#{m.author.discriminator}"
-        content = m.content or "[Attachment]"
-        transcript.write(f"[{ts}] {auth}: {content}\n")
-    transcript.seek(0)
-    file = discord.File(transcript, filename=f"{ctx.channel.name}_transcript.txt")
-    archive = bot.get_channel(TICKET_ARCHIVE_CHANNEL)
-    if archive:
-        await archive.send(f"📄 Transcript for `{ctx.channel.name}`", file=file)
-
-    open_tickets[:] = [t for t in open_tickets if t["id"] != ctx.channel.id]
-    save_tickets()
-    await ctx.send("🔒 Ticket closed and archived.")
-
-@bot.command()
-@commands.has_permissions(administrator=True)
-async def delete(ctx):
-    await ctx.send("🧹 Deleting this ticket in 3 seconds…")
-    await asyncio.sleep(3)
-    await ctx.channel.delete()
-
+# ————— Points & leaderboard —————
 @bot.group(invoke_without_command=True)
 async def points(ctx, member: discord.Member = None):
     target = member or ctx.author
@@ -401,12 +344,12 @@ async def points(ctx, member: discord.Member = None):
 @points.command(name="all")
 async def points_all(ctx):
     if not user_points:
-        return await ctx.send("No points have been recorded yet.")
-    sorted_lb = sorted(user_points.items(), key=lambda kv: kv[1], reverse=True)
+        return await ctx.send("No points recorded yet.")
+    lb = sorted(user_points.items(), key=lambda kv: kv[1], reverse=True)
     lines = []
-    for uid, score in sorted_lb:
-        member = ctx.guild.get_member(int(uid))
-        name = member.display_name if member else f"<@{uid}>"
+    for uid, score in lb:
+        m = ctx.guild.get_member(int(uid))
+        name = m.display_name if m else f"<@{uid}>"
         lines.append(f"**{name}** — {score} points")
     await ctx.send("🏆 **Points Leaderboard:**\n" + "\n".join(lines))
 
