@@ -330,7 +330,7 @@ async def ticket(ctx):
     await ctx.message.delete()
 
     embed1 = discord.Embed(title="🎯 Claim Points", description="Click the button below to open a ticket and claim points.", color=0x2ecc71)
-    await ctx.send(embed=embed1, view=ClaimButton())
+    await ctx.send(embed=embed1, view=ClaimButton())  # You await ctx.send correctly
 
     embed2 = discord.Embed(title="📷 Proof of Points", description="Submit image proof or refer a customer in your ticket.", color=0x3498db)
     await ctx.send(embed=embed2, view=ProofButton())
