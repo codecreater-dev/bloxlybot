@@ -20,19 +20,23 @@ bot = commands.Bot(command_prefix='!', intents=intents)
 # ————— Persistence setup —————
 POINTS_FILE  = "points.json"
 TICKETS_FILE = "open_tickets.json"
+
 if os.path.exists(POINTS_FILE):
     with open(POINTS_FILE, "r") as f:
         user_points = json.load(f)
 else:
     user_points = {}
+
 if os.path.exists(TICKETS_FILE):
     with open(TICKETS_FILE, "r") as f:
         open_tickets = json.load(f)
 else:
     open_tickets = []
+
 def save_points():
     with open(POINTS_FILE, "w") as f:
         json.dump(user_points, f)
+
 def save_tickets():
     with open(TICKETS_FILE, "w") as f:
         json.dump(open_tickets, f)
@@ -51,7 +55,7 @@ REFRESH_TIME = 300  # seconds
 
 VOUCHES_CHANNEL_ID    = 1378129031202865162
 ORDER_CHANNEL_ID      = 1378128360278065358
-PRICES_CHANNEL_ID     = 137976887119131854296  # typo corrected if needed
+PRICES_CHANNEL_ID     = 1379768871191318548
 PRICES_MESSAGE_ID     = 1394163381442969630
 
 # ————— Ticket system config —————
@@ -89,21 +93,25 @@ async def _refresh_ticket_embeds():
         if m.author == bot.user and m.embeds:
             try: await m.delete()
             except: pass
+    # Claim button
     await ch.send(embed=discord.Embed(
         title="🎯 Claim Points",
         description="Click to open a Claim ticket.",
         color=0x2ecc71
     ), view=ClaimButton())
+    # Proof button
     await ch.send(embed=discord.Embed(
         title="📷 Proof of Points",
         description="Click to open a Proof ticket.",
         color=0x3498db
     ), view=ProofButton())
+    # Stock button
     await ch.send(embed=discord.Embed(
         title="📦 Stock (Sellers Only)",
         description="Click to open a Stock ticket.",
         color=0x95a5a6
     ), view=StockButton())
+    # Support button
     await ch.send(embed=discord.Embed(
         title="🛠️ Support / Ban Appeal",
         description="Click to open a Support ticket.",
@@ -138,10 +146,8 @@ async def on_member_join(member):
 
 @bot.event
 async def on_message(message):
-    # heart-react in vouches
     if message.channel.id == VOUCHES_CHANNEL_ID and not message.author.bot:
         await message.add_reaction("❤️")
-    # auto-add tagged users in proof tickets
     if message.channel.name.endswith("-proof") and message.mentions:
         for m in message.mentions:
             try:
@@ -151,7 +157,7 @@ async def on_message(message):
                 await message.channel.send("❌ Could not add that user.")
     await bot.process_commands(message)
 
-# ————— Original utility commands —————
+# ————— Utility commands —————
 @bot.command()
 @admin_only()
 async def gardenps(ctx):
@@ -205,24 +211,24 @@ async def payment(ctx):
 
 @bot.command()
 async def cmds(ctx):
-    cmds = [
-        "!gardenps (admin)", "!pslist (admin)", "!prices", "!payment", "!cmds",
-        "!ticket", "!close", "!delete", "!points", "!points all", "!give", "!remove"
-    ]
+    cmds = ["!gardenps (admin)", "!pslist (admin)", "!prices", "!payment", "!cmds",
+            "!ticket", "!close", "!delete", "!points", "!points all", "!give", "!remove"]
     await ctx.send("**Commands:**\n" + "\n".join(cmds))
 
 # ————— Ticket Views & Logic —————
 class ClaimButton(discord.ui.View):
     @discord.ui.button(label="🎯 Claim Points", style=discord.ButtonStyle.primary)
     async def open_claim(self, interaction, button):
+        await interaction.response.defer()  # acknowledge button
         chan = await create_ticket_channel(interaction, "claim")
         pts = user_points.get(str(interaction.user.id), 0)
-        options = [
-            discord.SelectOption(label=f"{cost}pt = {desc}", value=str(cost))
-            for cost, desc in CLAIM_OPTIONS.items() if cost <= pts
-        ]
+        # send prompt in the ticket channel
+        view = discord.ui.View()
+        options = [discord.SelectOption(label=f"{cost}pt = {desc}", value=str(cost))
+                   for cost, desc in CLAIM_OPTIONS.items() if cost <= pts]
         if not options:
-            return await interaction.followup.send("❌ Not enough points to claim.", ephemeral=True)
+            return await chan.send(
+                f"❌ {interaction.user.mention}, you have {pts} points - not enough to claim any reward.")
         select = discord.ui.Select(placeholder="Select your reward", options=options)
         async def select_callback(i: discord.Interaction):
             cost = int(select.values[0]); desc = CLAIM_OPTIONS[cost]
@@ -230,21 +236,20 @@ class ClaimButton(discord.ui.View):
             safe = desc.split(" / ")[0].replace(" ", "-")
             await chan.edit(name=f"{safe}-{interaction.user.name}")
             await i.response.send_message(
-                f"✅ You claimed **{desc}** for **{cost}** points. Remaining: {user_points[str(interaction.user.id)]}."
-            )
+                f"✅ {interaction.user.mention} claimed **{desc}** for **{cost}** points. Remaining: {user_points[str(interaction.user.id)]}.")
         select.callback = select_callback
-        view = discord.ui.View(); view.add_item(select)
-        await chan.send(f"{interaction.user.mention}, you have **{pts}** points. Choose your reward:", view=view)
+        view.add_item(select)
+        await chan.send(
+            f"{interaction.user.mention}, you have **{pts}** points. Choose your reward:",
+            view=view)
 
 class ProofModal(discord.ui.Modal):
     def __init__(self):
         super().__init__(title="Proof Points")
         self.add_item(discord.ui.InputText(
-            label="Points to prove (1–99)",
-            placeholder="Enter number",
-            max_length=2
-        ))
-    async def callback(self, interaction):
+            label="Points to prove (1–99)", placeholder="Enter number", max_length=2))
+    async def callback(self, interaction: discord.Interaction):
+        await interaction.response.defer()
         chan = await create_ticket_channel(interaction, "proof")
         pts = int(self.children[0].value)
         await chan.edit(name=f"{pts}pt-{interaction.user.name}")
@@ -265,20 +270,20 @@ class ProofConfirmView(discord.ui.View):
     async def confirm(self, interaction, button):
         if not interaction.user.guild_permissions.administrator:
             return await interaction.response.send_message("❌ Only admins.", ephemeral=True)
-        user_points[str(self.user_id)] = user_points.get(str(self.user_id), 0) + self.pts
-        save_points()
+        user_points[str(self.user_id)] = user_points.get(str(self.user_id),0) + self.pts; save_points()
         await interaction.response.send_message(f"✅ Added **{self.pts}** points to <@{self.user_id}>.")
     @discord.ui.button(label="❌ Deny", style=discord.ButtonStyle.red)
     async def deny(self, interaction, button):
         if not interaction.user.guild_permissions.administrator:
             return await interaction.response.send_message("❌ Only admins.", ephemeral=True)
-        await interaction.response.send_message(f"❌ Denied. <@{self.user_id}>, please redo proof or amount.")
+        await interaction.response.send_message(f"❌ Denied. <@{self.user_id}> please redo proof or amount.")
 
 class StockModal(discord.ui.Modal):
     def __init__(self):
         super().__init__(title="Pet Amount/Request")
         self.add_item(discord.ui.InputText(label="Pet Amount/Request", placeholder="Specify amount/type"))
     async def callback(self, interaction):
+        await interaction.response.defer()
         chan = await create_ticket_channel(interaction, "stock")
         await chan.send(f"{interaction.user.mention} requests stock: {self.children[0].value}")
 
@@ -292,6 +297,7 @@ class StockButton(discord.ui.View):
 class SupportButton(discord.ui.View):
     @discord.ui.button(label="🛠️ Support / Ban Appeal", style=discord.ButtonStyle.red)
     async def open_support(self, interaction, button):
+        await interaction.response.defer()
         chan = await create_ticket_channel(interaction, "support")
         await chan.send(f"{interaction.user.mention}, please explain your issue.")
 
@@ -306,13 +312,14 @@ async def create_ticket_channel(interaction: discord.Interaction, ticket_type: s
         interaction.user:   discord.PermissionOverwrite(view_channel=True),
         staff:              discord.PermissionOverwrite(view_channel=True)
     }
-    chan = await guild.create_text_channel(f"{interaction.user.name}-{ticket_type}", category=category, overwrites=ow)
+    chan = await guild.create_text_channel(
+        f"{interaction.user.name}-{ticket_type}", category=category, overwrites=ow)
     open_tickets.append({"id": chan.id, "type": ticket_type, "owner": interaction.user.id})
     save_tickets()
-    await interaction.response.send_message(f"✅ {ticket_type.capitalize()} ticket: {chan.mention}", ephemeral=True)
+    await interaction.response.send_message(f"✅ {ticket_type.capitalize()} ticket created: {chan.mention}", ephemeral=True)
     return chan
 
-# ————— Close command with embed & buttons —————
+# Close command with embed & buttons
 class CloseTicketView(discord.ui.View):
     def __init__(self, chan):
         super().__init__(timeout=None)
@@ -344,7 +351,7 @@ class CloseTicketView(discord.ui.View):
     async def delete(self, interaction, button):
         if interaction.channel != self.chan or not interaction.user.guild_permissions.administrator:
             return await interaction.response.send_message("❌ Cannot delete.", ephemeral=True)
-        await interaction.response.send_message("🧹 Deleting in 3s…", ephemeral=True)
+        await interaction.response.send_message("🧹 Deleting in 3 seconds…", ephemeral=True)
         await asyncio.sleep(3)
         await self.chan.delete()
 
@@ -362,7 +369,6 @@ async def delete(ctx):
     await asyncio.sleep(3)
     await ctx.channel.delete()
 
-# ————— Points commands & leaderboard —————
 @bot.group(invoke_without_command=True)
 async def points(ctx, member: discord.Member = None):
     target = member or ctx.author
