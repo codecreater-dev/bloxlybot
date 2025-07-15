@@ -12,10 +12,18 @@ if not TOKEN:
     print("❌ ERROR: Bot token not found in environment variables.")
     exit(1)
 
+# ========== CONFIG ==========
+TOKEN = "YOUR_BOT_TOKEN"
+SELLER_ROLE_ID = 1383653061632983090
+STAFF_ROLE_ID = 1394346456546152528
+STAFF_REWARDS_CHANNEL = 1394342185637515385
+STAFF_TICKETS_CATEGORY = 1394578106127356036
+CLAIM_MESSAGE_ID = 1394370483545309234
+intents = discord.Intents.all()
 intents = discord.Intents.default()
 intents.members = True
 intents.message_content = True
-
+user_points = {}
 bot = commands.Bot(command_prefix='!', intents=intents)
 
 PRIVATE_SERVER_LINKS = [
@@ -205,101 +213,101 @@ async def clean_used_links():
                 del used_links[link]
         await asyncio.sleep(60)
 
-# Helper: Create ticket
-async def create_ticket(ctx, type_name):
-    guild = ctx.guild
+# ========== CREATE TICKET ==========
+async def create_ticket(interaction, type_name):
+    guild = interaction.guild
     category = guild.get_channel(STAFF_TICKETS_CATEGORY)
-    name = f"{ctx.author.name}-{type_name.lower()}"
+    name = f"{interaction.user.name.lower()}-{type_name.lower()}"
     overwrites = {
         guild.default_role: discord.PermissionOverwrite(view_channel=False),
-        ctx.author: discord.PermissionOverwrite(view_channel=True, send_messages=True)
+        interaction.user: discord.PermissionOverwrite(view_channel=True, send_messages=True),
+        get(guild.roles, id=STAFF_ROLE_ID): discord.PermissionOverwrite(view_channel=True, send_messages=True)
     }
-    # staff role
-    staff_role = get(guild.roles, id=STAFF_ROLE_ID)
-    overwrites[staff_role] = discord.PermissionOverwrite(view_channel=True, send_messages=True)
     chan = await guild.create_text_channel(name, category=category, overwrites=overwrites)
-
-    await ctx.send(f"✅ Ticket created: {chan.mention}", ephemeral=True)
+    await interaction.response.send_message(f"✅ Ticket created: {chan.mention}", ephemeral=True)
     return chan
 
-# Claim buttons
-class Buttons(discord.ui.View):
+# ========== BUTTON VIEW ==========
+class TicketTypeMenu(discord.ui.View):
     def __init__(self, author):
         super().__init__(timeout=None)
         self.author = author
 
     @discord.ui.button(label="Claim Points", style=discord.ButtonStyle.green)
     async def claim(self, button, interaction):
-        if interaction.user.id != self.author.id:
-            return await interaction.response.send_message("Not yours.", ephemeral=True)
+        if interaction.user != self.author:
+            return await interaction.response.send_message("This isn't your menu.", ephemeral=True)
         chan = await create_ticket(interaction, "claim")
-        # fetch claim message
         msg = await bot.get_channel(STAFF_REWARDS_CHANNEL).fetch_message(CLAIM_MESSAGE_ID)
-        seller = get(interaction.guild.roles, id=SELLER_ROLE_ID).mention
-        await chan.send(f"**{seller}**, **<@{interaction.user.id}> has claimed points!**")
-        await chan.send(embed=msg.embeds[0])
-    
+        await chan.send(f"**<@&{SELLER_ROLE_ID}>**, **<@{interaction.user.id}> has claimed points!**")
+        if msg.embeds:
+            await chan.send(embed=msg.embeds[0])
+
     @discord.ui.button(label="Proof of Points", style=discord.ButtonStyle.blurple)
     async def proof(self, button, interaction):
-        if interaction.user.id != self.author.id:
-            return await interaction.response.send_message("Not yours.", ephemeral=True)
+        if interaction.user != self.author:
+            return await interaction.response.send_message("This isn't your menu.", ephemeral=True)
         chan = await create_ticket(interaction, "proof")
-        await chan.send(f"**{interaction.user.mention}**, send image proof or add customer for reference.")
-        # dropdown
-        select = PointsSelect(interaction.user.id)
-        await chan.send("Select points:", view=select)
+        await chan.send(f"**{interaction.user.mention}**, send image proof or add customer here to confirm.")
+        await chan.send("Select the number of points to verify:", view=PointSelectMenu(interaction.user.id))
 
-
-class PointsSelect(discord.ui.View):
-    def __init__(self, uid):
+# ========== DROPDOWN ==========
+class PointSelectMenu(discord.ui.View):
+    def __init__(self, user_id):
         super().__init__(timeout=None)
-        self.uid = uid
-        opts = [discord.SelectOption(label=str(i), value=str(i)) for i in range(1,11)]
-        self.select = discord.ui.Select(placeholder="Choose points", options=opts)
+        self.user_id = user_id
+        options = [discord.SelectOption(label=str(i), value=str(i)) for i in range(1, 11)]
+        self.select = discord.ui.Select(placeholder="Select points", options=options)
         self.select.callback = self.on_select
         self.add_item(self.select)
 
     async def on_select(self, interaction):
-        sel = int(self.select.values[0])
-        await interaction.response.send_message("Waiting for admin to confirm...", view=ConfirmButtons(self.uid, sel), ephemeral=False)
-        self.stop()
+        if interaction.user.id != self.user_id:
+            return await interaction.response.send_message("Only the ticket creator can choose.", ephemeral=True)
+        selected = int(self.select.values[0])
+        await interaction.response.send_message("Waiting for admin confirmation...", view=PointConfirmButtons(self.user_id, selected))
 
-class ConfirmButtons(discord.ui.View):
-    def __init__(self, uid, sel):
+# ========== CONFIRM / DENY ==========
+class PointConfirmButtons(discord.ui.View):
+    def __init__(self, user_id, value):
         super().__init__(timeout=None)
-        self.uid = uid
-        self.sel = sel
+        self.user_id = user_id
+        self.value = value
 
     @discord.ui.button(label="Confirm", style=discord.ButtonStyle.green)
-    async def confirm(self, b, interaction):
+    async def confirm(self, interaction: discord.Interaction, button: discord.ui.Button):
         if not interaction.user.guild_permissions.administrator:
-            return await interaction.response.send_message("Admins only", ephemeral=True)
-        user_points[self.uid] = user_points.get(self.uid, 0) + self.sel
-        await interaction.response.send_message(f"✅ Added {self.sel} points.")
-        self.stop()
+            return await interaction.response.send_message("Admins only.", ephemeral=True)
+        user_points[self.user_id] = user_points.get(self.user_id, 0) + self.value
+        await interaction.response.send_message(f"✅ Confirmed! Added {self.value} points.")
 
     @discord.ui.button(label="Deny", style=discord.ButtonStyle.red)
-    async def deny(self, b, interaction):
+    async def deny(self, interaction: discord.Interaction, button: discord.ui.Button):
         if not interaction.user.guild_permissions.administrator:
-            return await interaction.response.send_message("Admins only", ephemeral=True)
+            return await interaction.response.send_message("Admins only.", ephemeral=True)
         await interaction.response.send_message("❌ Denied.")
-        self.stop()
 
+# ========== COMMANDS ==========
 
-# Entry command
 @bot.command()
 async def ticket(ctx):
-    view = Buttons(ctx.author)
-    await ctx.send("Choose type:", view=view, ephemeral=True)
+    """Opens a dropdown to create a point-related ticket."""
+    view = TicketTypeMenu(ctx.author)
+    await ctx.send("Select your ticket type:", view=view)
 
-
-# Points command
 @bot.command()
-async def points(ctx, user: discord.Member=None):
-    if STAFF_ROLE_ID not in [r.id for r in ctx.author.roles]:
-        return await ctx.send("❌ Staff only.")
+async def points(ctx, user: discord.Member = None):
+    """Staff-only command to check a user's total confirmed points."""
+    if STAFF_ROLE_ID not in [role.id for role in ctx.author.roles]:
+        return await ctx.send("❌ You do not have permission to use this.")
     target = user or ctx.author
-    pts = user_points.get(target.id, 0)
-    await ctx.send(f"{target.mention} has **{pts}** points.")
+    total = user_points.get(target.id, 0)
+    await ctx.send(f"**{target.mention}** has **{total}** points.")
+
+# ========== ON_READY ==========
+@bot.event
+async def on_ready():
+    print(f"✅ Logged in as {bot.user} (ID: {bot.user.id})")
+    bot.add_view(TicketTypeMenu(bot.user))  # For persistent views
 
 bot.run(TOKEN)
