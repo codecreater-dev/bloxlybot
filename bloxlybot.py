@@ -130,8 +130,56 @@ async def clean_used_links():
 @bot.event
 async def on_ready():
     print(f'✅ Bot is online as {bot.user} (ID: {bot.user.id})')
-    bot.add_view(ClaimButton())  # ✅ This line is required
+
+    # Register persistent views (buttons stay after restart)
+    bot.add_view(ClaimButton())
+    bot.add_view(ProofButton())
+    bot.add_view(StockButton())
+    bot.add_view(SupportButton())
+
+    # Optional: clean server link timers
     bot.loop.create_task(clean_used_links())
+
+    # Send ticket buttons to the STAFF_REWARDS_CHANNEL
+    ticket_channel = bot.get_channel(1394342185637515385)  # STAFF_REWARDS_CHANNEL
+    if ticket_channel:
+        await ticket_channel.purge(limit=10)  # optional: clear old embeds
+
+        await ticket_channel.send(
+            embed=discord.Embed(
+                title="🎯 Claim Points",
+                description="Click below to claim rewards using your points.",
+                color=0x2ecc71
+            ),
+            view=ClaimButton()
+        )
+
+        await ticket_channel.send(
+            embed=discord.Embed(
+                title="📷 Proof of Points",
+                description="Provide proof of referrals or other point actions.",
+                color=0x3498db
+            ),
+            view=ProofButton()
+        )
+
+        await ticket_channel.send(
+            embed=discord.Embed(
+                title="📦 Stock (Sellers Only)",
+                description="Sellers can open a ticket to log stock changes.",
+                color=0x95a5a6
+            ),
+            view=StockButton()
+        )
+
+        await ticket_channel.send(
+            embed=discord.Embed(
+                title="🛠️ Support",
+                description="Use this to appeal a ban or request support.",
+                color=0xe74c3c
+            ),
+            view=SupportButton()
+        )
 
 @bot.event
 async def on_member_join(member):
