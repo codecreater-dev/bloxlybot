@@ -1,7 +1,7 @@
 import io
 import os
 import discord
-from discord.ext import commands
+from discord.ext import commands, tasks
 import random
 import asyncio
 import time
@@ -36,7 +36,7 @@ VOUCHES_CHANNEL_ID      = 1378129031202865162
 ORDER_CHANNEL_ID        = 1378128360278065358
 PRICES_CHANNEL_ID       = 1379768871191318548
 PRICES_MESSAGE_ID       = 1394163381442969630
-STAFF_REWARDS_CHANNEL   = 1386706251030855740  # Archive/log channel
+STAFF_REWARDS_CHANNEL   = 1386706251030855740  # Channel for ticket embeds
 STAFF_TICKETS_CATEGORY  = 1394578106127356036
 SELLER_ROLE_ID          = 1383653061632983090
 STAFF_ROLE_ID           = 1394346456546152528
@@ -54,34 +54,64 @@ def admin_only():
 @bot.event
 async def on_ready():
     print(f'✅ Bot is online as {bot.user} (ID: {bot.user.id})')
-    bot.loop.create_task(clean_used_links())
+    clean_used_links.start()
+    await _refresh_ticket_embeds()
 
-@bot.event
-async def on_member_join(member):
-    order_channel = bot.get_channel(ORDER_CHANNEL_ID)
-    vouch_channel = bot.get_channel(VOUCHES_CHANNEL_ID)
+# ====== STARTUP TICKET EMBEDS ======
+async def _refresh_ticket_embeds():
+    channel = bot.get_channel(STAFF_REWARDS_CHANNEL)
+    if not channel:
+        return
 
-    if order_channel:
-        msg = await order_channel.send(f"🛍️ {member.mention} Buy Pets/Request Our Services Here! 🛍️")
-        await asyncio.sleep(5)
-        try:
-            await msg.delete()
-        except discord.Forbidden:
-            pass
+    # delete previous bot‐sent embeds
+    async for msg in channel.history(limit=100):
+        if msg.author == bot.user and msg.embeds:
+            try:
+                await msg.delete()
+            except discord.Forbidden:
+                pass
 
-    if vouch_channel:
-        msg = await vouch_channel.send(f"🎉 {member.mention} Check Out Our Reputable Vouches! 🎉")
-        await asyncio.sleep(5)
-        try:
-            await msg.delete()
-        except discord.Forbidden:
-            pass
+    # send new ticket embeds
+    await channel.send(
+        embed=discord.Embed(
+            title="🎯 Claim Points",
+            description="Click the button below to open a ticket and claim points.",
+            color=0x2ecc71
+        ),
+        view=ClaimButton()
+    )
+    await channel.send(
+        embed=discord.Embed(
+            title="📷 Proof of Points",
+            description="Submit image proof or refer a customer in your ticket.",
+            color=0x3498db
+        ),
+        view=ProofButton()
+    )
+    await channel.send(
+        embed=discord.Embed(
+            title="📦 Stock (Sellers Only)",
+            description="Only sellers can open stock tickets.",
+            color=0x95a5a6
+        ),
+        view=StockButton()
+    )
+    await channel.send(
+        embed=discord.Embed(
+            title="🛠️ Support / Ban Appeal",
+            description="Open this ticket for bans, kicks, or help.",
+            color=0xe74c3c
+        ),
+        view=SupportButton()
+    )
 
-@bot.event
-async def on_message(message):
-    if message.channel.id == VOUCHES_CHANNEL_ID and not message.author.bot:
-        await message.add_reaction("❤️")
-    await bot.process_commands(message)
+# ====== TASK ======
+@tasks.loop(seconds=60)
+async def clean_used_links():
+    now = time.time()
+    for link in list(used_links):
+        if now - used_links[link] > REFRESH_TIME:
+            del used_links[link]
 
 # ====== COMMANDS ======
 @bot.command()
@@ -152,31 +182,19 @@ async def payment(ctx):
         ),
         color=0xff0000
     )
-
     embed.add_field(
         name="__**━━ <:paypal:1388958258559189137> PAYPAL ━━**__",
-        value=(
-            "⚠️ **DO NOT PUT ANYTHING IN THE PAYMENT NOTE!**\n\n"
-            "**Paypal:** **[Click Here](https://www.paypal.me/josephc2421)**\n"
-        ),
+        value="⚠️ **DO NOT PUT ANYTHING IN THE PAYMENT NOTE!**\n\n**[Click Here](https://www.paypal.me/josephc2421)**",
         inline=False
     )
     embed.add_field(
         name="__**━━ <:cashapp:1388957465474764950> CASHAPP ━━**__",
-        value=(
-            "⚠️ **WHEN PAYING:**\n"
-            "➡️ **DO NOT PUT ANYTHING IN THE NOTE**\n"
-            "➡️ **ONLY Put YOUR TOTAL AMOUNT**\n\n"
-            "**[CLICK HERE TO PAY VIA CASHAPP](https://cash.app/$bloxlymarket)**\n\u200b"
-        ),
+        value="⚠️ **ONLY PUT YOUR TOTAL AMOUNT**\n\n**[Click Here](https://cash.app/$bloxlymarket)**",
         inline=False
     )
     embed.add_field(
         name="__**━━ 🛒 WEBSITE STORE ━━**__",
-        value=(
-            "⚠️ **ONLY USE THE WEBSITE IF YOU DON'T HAVE OTHER PAYMENT OPTIONS**\n\n"
-            "**[BloxlyMart Store](https://payhip.com/BloxlyMarket)**\n\u200b"
-        ),
+        value="⚠️ **ONLY USE IF NO OTHER PAYMENT OPTIONS**\n\n**[BloxlyMart Store](https://payhip.com/BloxlyMarket)**",
         inline=False
     )
     await ctx.send(embed=embed)
@@ -187,15 +205,10 @@ async def cbverify(ctx):
     embed = discord.Embed(
         title="CANDY BLOSSOM VERIFICATION STEPS",
         description=(
-            "Please follow **ALL** of the steps below to verify your Candy Blossom account before proceeding:\n\n"
-            "**1️⃣ Send a screenshot of the Candy Blossom account settings.**\n"
-            "This should include the username and account info.\n\n"
-            "**2️⃣ Send a screenshot of you logged into the account inside the game 'Grow a Garden'.**\n"
-            "Make sure the **Candy Blossom tree** is clearly visible in the image.\n\n"
-            "**3️⃣ Once both screenshots are sent, ping the seller(s) in this ticket.**\n"
-            "Use `@wonder`, `@lemonade`, or your assigned seller's tag.\n\n"
-            "**4️⃣ Please wait patiently for verification.** Once verified, you will be allowed to proceed with changing the email linked to the Candy Blossom account.\n\n"
-            "⚠️ Make sure all screenshots are **clear and unedited.** Verification may be delayed if instructions are not followed properly."
+            "1️⃣ Send a screenshot of the Candy Blossom account settings.\n"
+            "2️⃣ Send a screenshot inside 'Grow a Garden'.\n"
+            "3️⃣ Ping your seller (`@wonder` / `@lemonade`).\n"
+            "4️⃣ Wait for verification."
         ),
         color=0x5cdb95
     )
@@ -204,85 +217,45 @@ async def cbverify(ctx):
 @bot.command()
 async def cmds(ctx):
     cmds_list = [
-        "!gardenps - Get a private server link (Admin only)",
-        "!pslist - View all PS links and cooldowns (Admin only)",
-        "!prices - Fetch prices message (Admin only)",
-        "!payment - Show payment instructions (Admin only)",
-        "!cbverify - Candy Blossom verification steps (Admin only)",
-        "!cmds - List all bot commands"
+        "!gardenps", "!pslist", "!prices", "!payment", "!cbverify"
     ]
-    await ctx.send("**Available Commands:**\n" + "\n".join(cmds_list))
-
-@bot.command()
-async def ticket(ctx):
-    try:
-        await ctx.message.delete()
-    except discord.Forbidden:
-        pass
-
-    embed1 = discord.Embed(title="🎯 Claim Points", description="Click the button below to open a ticket and claim points.", color=0x2ecc71)
-    await ctx.send(embed=embed1, view=ClaimButton())
-
-    embed2 = discord.Embed(title="📷 Proof of Points", description="Submit image proof or refer a customer in your ticket.", color=0x3498db)
-    await ctx.send(embed=embed2, view=ProofButton())
-
-    embed3 = discord.Embed(title="📦 Stock (Sellers Only)", description="Only sellers can open stock tickets.", color=0x95a5a6)
-    await ctx.send(embed=embed3, view=StockButton())
-
-    embed4 = discord.Embed(title="🛠️ Support / Ban Appeal", description="Open this ticket for bans, kicks, or help.", color=0xe74c3c)
-    await ctx.send(embed=embed4, view=SupportButton())
-
-# ====== TASK ======
-async def clean_used_links():
-    while True:
-        now = time.time()
-        for link in list(used_links):
-            if now - used_links[link] > REFRESH_TIME:
-                del used_links[link]
-        await asyncio.sleep(60)
+    await ctx.send("**Available Commands (admin-only marked):**\n" +
+                   "\n".join(f"{c} {'(admin)' if c != '!cmds' else ''}" for c in cmds_list) +
+                   "\n!cmds")
 
 # ====== TICKET CREATION / TRANSCRIPT ======
 async def create_ticket_channel(interaction: discord.Interaction, ticket_type: str):
     guild = interaction.guild
     category = discord.utils.get(guild.categories, id=STAFF_TICKETS_CATEGORY)
     if not category:
-        return await interaction.response.send_message(
-            "❌ Ticket category not found. Please contact an admin.",
-            ephemeral=True
-        )
+        return await interaction.response.send_message("❌ Ticket category not found.", ephemeral=True)
 
     staff_role = discord.utils.get(guild.roles, id=STAFF_ROLE_ID)
     if not staff_role:
-        return await interaction.response.send_message(
-            "❌ Staff role not found. Please contact an admin.",
-            ephemeral=True
-        )
+        return await interaction.response.send_message("❌ Staff role not found.", ephemeral=True)
 
-    name = f"{interaction.user.name.lower()}-{ticket_type.lower()}"
     overwrites = {
         guild.default_role: discord.PermissionOverwrite(view_channel=False),
-        interaction.user: discord.PermissionOverwrite(view_channel=True, send_messages=True),
-        staff_role: discord.PermissionOverwrite(view_channel=True, send_messages=True)
+        interaction.user: discord.PermissionOverwrite(view_channel=True),
+        staff_role: discord.PermissionOverwrite(view_channel=True)
     }
 
     if ticket_type == "stock":
         seller_role = discord.utils.get(guild.roles, id=SELLER_ROLE_ID)
         if not seller_role:
-            return await interaction.response.send_message(
-                "❌ Seller role not found. Please contact an admin.",
-                ephemeral=True
-            )
+            return await interaction.response.send_message("❌ Seller role not found.", ephemeral=True)
         overwrites = {
             guild.default_role: discord.PermissionOverwrite(view_channel=False),
-            interaction.user: discord.PermissionOverwrite(view_channel=True, send_messages=True),
-            seller_role: discord.PermissionOverwrite(view_channel=True, send_messages=True)
+            interaction.user: discord.PermissionOverwrite(view_channel=True),
+            seller_role: discord.PermissionOverwrite(view_channel=True)
         }
 
-    channel = await guild.create_text_channel(name=name, category=category, overwrites=overwrites)
+    channel = await guild.create_text_channel(name=f"{interaction.user.name.lower()}-{ticket_type}", category=category, overwrites=overwrites)
     await interaction.response.send_message(f"✅ Ticket created: {channel.mention}", ephemeral=True)
 
-    # … rest of claim/proof/support logic unchanged …
+    # ... (rest of claim/proof/support logic unchanged) ...
 
-# … remaining classes and logic (PointDropdown, PointConfirmButtons, Views, delete, points, add) unchanged …
+# (PointDropdown, PointConfirmButtons, ClaimButton, ProofButton, StockButton, SupportButton classes go here)
+# (delete, points, add commands go here, unchanged)
 
 bot.run(TOKEN)
