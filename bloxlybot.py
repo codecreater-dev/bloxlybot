@@ -12,16 +12,10 @@ if not TOKEN:
     print("❌ ERROR: Bot token not found in environment variables.")
     exit(1)
 
-# ========== CONFIG ==========
-SELLER_ROLE_ID = 1383653061632983090
-STAFF_ROLE_ID = 1394346456546152528
-STAFF_REWARDS_CHANNEL = 1394342185637515385
-STAFF_TICKETS_CATEGORY = 1394578106127356036
-CLAIM_MESSAGE_ID = 1394370483545309234
 intents = discord.Intents.default()
 intents.members = True
 intents.message_content = True
-user_points = {}
+
 bot = commands.Bot(command_prefix='!', intents=intents)
 
 PRIVATE_SERVER_LINKS = [
@@ -211,95 +205,97 @@ async def clean_used_links():
                 del used_links[link]
         await asyncio.sleep(60)
 
-# ========== CREATE TICKET ==========
-async def create_ticket(interaction, type_name):
+# ====== Ticket Config ======
+STAFF_TICKETS_CATEGORY = 1394578106127356036
+SELLER_ROLE_ID = 1383653061632983090
+STAFF_ROLE_ID = 1394346456546152528
+
+# ====== Ticket Creator ======
+async def create_ticket_channel(interaction: discord.Interaction, ticket_type: str):
     guild = interaction.guild
-    category = guild.get_channel(STAFF_TICKETS_CATEGORY)
-    name = f"{interaction.user.name.lower()}-{type_name.lower()}"
+    category = discord.utils.get(guild.categories, id=STAFF_TICKETS_CATEGORY)
+
+    name = f"{interaction.user.name.lower()}-{ticket_type.lower()}"
     overwrites = {
         guild.default_role: discord.PermissionOverwrite(view_channel=False),
         interaction.user: discord.PermissionOverwrite(view_channel=True, send_messages=True),
-        get(guild.roles, id=STAFF_ROLE_ID): discord.PermissionOverwrite(view_channel=True, send_messages=True)
+        discord.utils.get(guild.roles, id=STAFF_ROLE_ID): discord.PermissionOverwrite(view_channel=True, send_messages=True)
     }
-    chan = await guild.create_text_channel(name, category=category, overwrites=overwrites)
-    await interaction.response.send_message(f"✅ Ticket created: {chan.mention}", ephemeral=True)
-    return chan
 
-# ========== BUTTON VIEW ==========
-class TicketTypeMenu(discord.ui.View):
-    def __init__(self, author):
-        super().__init__(timeout=None)
-        self.author = author
+    if ticket_type == "stock":
+        overwrites = {
+            guild.default_role: discord.PermissionOverwrite(view_channel=False),
+            interaction.user: discord.PermissionOverwrite(view_channel=True, send_messages=True),
+            discord.utils.get(guild.roles, id=SELLER_ROLE_ID): discord.PermissionOverwrite(view_channel=True, send_messages=True)
+        }
 
-    @discord.ui.button(label="Claim Points", style=discord.ButtonStyle.green)
-    async def claim(self, button, interaction):
-        if interaction.user != self.author:
-            return await interaction.response.send_message("This isn't your menu.", ephemeral=True)
-        chan = await create_ticket(interaction, "claim")
-        msg = await bot.get_channel(STAFF_REWARDS_CHANNEL).fetch_message(CLAIM_MESSAGE_ID)
-        await chan.send(f"**<@&{SELLER_ROLE_ID}>**, **<@{interaction.user.id}> has claimed points!**")
-        if msg.embeds:
-            await chan.send(embed=msg.embeds[0])
+    channel = await guild.create_text_channel(name, category=category, overwrites=overwrites)
+    await interaction.response.send_message(f"✅ Ticket created: {channel.mention}", ephemeral=True)
+    await channel.send(f"**<@{interaction.user.id}>**, thank you for opening a `{ticket_type}` ticket.")
+    return channel
 
-    @discord.ui.button(label="Proof of Points", style=discord.ButtonStyle.blurple)
-    async def proof(self, button, interaction):
-        if interaction.user != self.author:
-            return await interaction.response.send_message("This isn't your menu.", ephemeral=True)
-        chan = await create_ticket(interaction, "proof")
-        await chan.send(f"**{interaction.user.mention}**, send image proof or add customer here to confirm.")
-        await chan.send("Select the number of points to verify:", view=PointSelectMenu(interaction.user.id))
+# ====== Ticket Views ======
+class ClaimButton(discord.ui.View):
+    @discord.ui.button(label="Open Claim Ticket", style=discord.ButtonStyle.green)
+    async def open_claim(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await create_ticket_channel(interaction, "claim")
 
-# ========== DROPDOWN ==========
-class PointSelectMenu(discord.ui.View):
-    def __init__(self, user_id):
-        super().__init__(timeout=None)
-        self.user_id = user_id
-        options = [discord.SelectOption(label=str(i), value=str(i)) for i in range(1, 11)]
-        self.select = discord.ui.Select(placeholder="Select points", options=options)
-        self.select.callback = self.on_select
-        self.add_item(self.select)
+class ProofButton(discord.ui.View):
+    @discord.ui.button(label="Open Proof Ticket", style=discord.ButtonStyle.blurple)
+    async def open_proof(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await create_ticket_channel(interaction, "proof")
 
-    async def on_select(self, interaction):
-        if interaction.user.id != self.user_id:
-            return await interaction.response.send_message("Only the ticket creator can choose.", ephemeral=True)
-        selected = int(self.select.values[0])
-        await interaction.response.send_message("Waiting for admin confirmation...", view=PointConfirmButtons(self.user_id, selected))
+class StockButton(discord.ui.View):
+    @discord.ui.button(label="Open Stock Ticket", style=discord.ButtonStyle.gray)
+    async def open_stock(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if SELLER_ROLE_ID not in [r.id for r in interaction.user.roles]:
+            return await interaction.response.send_message("❌ Only sellers can open stock tickets.", ephemeral=True)
+        await create_ticket_channel(interaction, "stock")
 
-# ========== CONFIRM / DENY ==========
-class PointConfirmButtons(discord.ui.View):
-    def __init__(self, user_id, value):
-        super().__init__(timeout=None)
-        self.user_id = user_id
-        self.value = value
+class SupportButton(discord.ui.View):
+    @discord.ui.button(label="Open Support Ticket", style=discord.ButtonStyle.red)
+    async def open_support(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await create_ticket_channel(interaction, "support")
 
-    @discord.ui.button(label="Confirm", style=discord.ButtonStyle.green)
-    async def confirm(self, interaction: discord.Interaction, button: discord.ui.Button):
-        if not interaction.user.guild_permissions.administrator:
-            return await interaction.response.send_message("Admins only.", ephemeral=True)
-        user_points[self.user_id] = user_points.get(self.user_id, 0) + self.value
-        await interaction.response.send_message(f"✅ Confirmed! Added {self.value} points.")
-
-    @discord.ui.button(label="Deny", style=discord.ButtonStyle.red)
-    async def deny(self, interaction: discord.Interaction, button: discord.ui.Button):
-        if not interaction.user.guild_permissions.administrator:
-            return await interaction.response.send_message("Admins only.", ephemeral=True)
-        await interaction.response.send_message("❌ Denied.")
-
-# ========== COMMANDS ==========
-
+# ====== !ticket command ======
 @bot.command()
 async def ticket(ctx):
-    """Opens a dropdown to create a point-related ticket."""
-    view = TicketTypeMenu(ctx.author)
-    await ctx.send("Select your ticket type:", view=view)
+    await ctx.message.delete()
+
+    embed1 = discord.Embed(title="🎯 Claim Points", description="Click the button below to open a ticket and claim points.", color=0x2ecc71)
+    await ctx.send(embed=embed1, view=ClaimButton())
+
+    embed2 = discord.Embed(title="📷 Proof of Points", description="Submit image proof or refer a customer in your ticket.", color=0x3498db)
+    await ctx.send(embed=embed2, view=ProofButton())
+
+    embed3 = discord.Embed(title="📦 Stock (Sellers Only)", description="Only sellers can open stock tickets.", color=0x95a5a6)
+    await ctx.send(embed=embed3, view=StockButton())
+
+    embed4 = discord.Embed(title="🛠️ Support / Ban Appeal", description="Open this ticket for bans, kicks, or help.", color=0xe74c3c)
+    await ctx.send(embed=embed4, view=SupportButton())
 
 @bot.command()
-async def points(ctx, user: discord.Member = None):
-    """Staff-only command to check a user's total confirmed points."""
-    if STAFF_ROLE_ID not in [role.id for role in ctx.author.roles]:
-        return await ctx.send("❌ You do not have permission to use this.")
-    target = user or ctx.author
-    total = user_points.get(target.id, 0)
-    await ctx.send(f"**{target.mention}** has **{total}** points.")
+async def close(ctx):
+    """Closes the ticket: renames, locks, and removes non-admins."""
+    if not isinstance(ctx.channel, discord.TextChannel):
+        return await ctx.send("❌ This command can only be used in ticket channels.")
+
+    guild = ctx.guild
+    admins = [m for m in guild.members if m.guild_permissions.administrator]
+
+    # Lock the channel for everyone
+    await ctx.channel.set_permissions(guild.default_role, view_channel=False)
+
+    # Remove all non-admin members
+    for overwrite in ctx.channel.overwrites:
+        member = overwrite
+        if isinstance(member, discord.Member) and not member.guild_permissions.administrator:
+            await ctx.channel.set_permissions(member, overwrite=None)
+
+    # Rename to closed
+    await ctx.channel.edit(name="closed")
+
+    # Confirm
+    await ctx.send(f"🔒 Ticket closed by {ctx.author.mention}. Admins may now delete or archive.")
 
 bot.run(TOKEN)
