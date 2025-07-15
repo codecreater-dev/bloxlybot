@@ -13,13 +13,11 @@ if not TOKEN:
     exit(1)
 
 # ========== CONFIG ==========
-TOKEN = "YOUR_BOT_TOKEN"
 SELLER_ROLE_ID = 1383653061632983090
 STAFF_ROLE_ID = 1394346456546152528
 STAFF_REWARDS_CHANNEL = 1394342185637515385
 STAFF_TICKETS_CATEGORY = 1394578106127356036
 CLAIM_MESSAGE_ID = 1394370483545309234
-intents = discord.Intents.all()
 intents = discord.Intents.default()
 intents.members = True
 intents.message_content = True
@@ -303,11 +301,5 @@ async def points(ctx, user: discord.Member = None):
     target = user or ctx.author
     total = user_points.get(target.id, 0)
     await ctx.send(f"**{target.mention}** has **{total}** points.")
-
-# ========== ON_READY ==========
-@bot.event
-async def on_ready():
-    print(f"✅ Logged in as {bot.user} (ID: {bot.user.id})")
-    bot.add_view(TicketTypeMenu(bot.user))  # For persistent views
 
 bot.run(TOKEN)
