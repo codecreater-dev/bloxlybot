@@ -7,6 +7,7 @@ import asyncio
 import time
 
 TOKEN = os.getenv("TOKEN")
+user_points = {}
 
 if not TOKEN:
     print("❌ ERROR: Bot token not found in environment variables.")
@@ -245,8 +246,8 @@ async def create_ticket_channel(interaction: discord.Interaction, ticket_type: s
             await channel.send("⚠️ Failed to fetch claim embed.")
 
     elif ticket_type == "proof":
-    await channel.send(f"**{interaction.user.mention}**, send image proof or add a customer in this ticket to vouch for you.")
-    await channel.send("Select the number of points to request:", view=PointDropdown(interaction.user.id))
+    	await channel.send(f"**{interaction.user.mention}**, send image proof or add a customer in this ticket to vouch for you.")
+    	await channel.send("Select the number of points to request:", view=PointDropdown(interaction.user.id))
 
     elif ticket_type == "support":
         await channel.send(f"**{interaction.user.mention}**, please explain your issue (ban reason, help, etc).")
