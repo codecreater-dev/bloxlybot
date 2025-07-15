@@ -61,6 +61,15 @@ TICKET_ARCHIVE_CHANNEL = 1386706251030855740
 SELLER_ROLE_ID         = 1383653061632983090
 STAFF_ROLE_ID          = 1394346456546152528
 
+# ————— Claim rewards config —————
+CLAIM_OPTIONS = {
+    1:  "744T sheckles",
+    3:  "1x dragonfly / 200 Robux",
+    5:  "1x of any pet / $5 / 1000 Robux",
+    10: "3x of any pet / $15 / 2,500 Robux",
+    15: "cb acc or giant pet / $20 / 3,000 Robux",
+}
+
 # ————— Admin check helper —————
 def admin_only():
     async def predicate(ctx):
@@ -197,10 +206,39 @@ async def cmds(ctx):
 
 # ————— Ticket Views & Logic —————
 class ClaimButton(discord.ui.View):
-    @discord.ui.button(label="Open Claim Ticket", style=discord.ButtonStyle.green)
-    async def open_claim(self, inter, btn):
-        chan = await create_ticket_channel(inter, "claim")
-        await chan.send(f"**{inter.user.mention}**, please describe your claim.")
+    @discord.ui.button(label="🎯 Claim Points", style=discord.ButtonStyle.primary)
+    async def open_claim(self, interaction, button):
+        chan = await create_ticket_channel(interaction, "claim")
+        pts = user_points.get(str(interaction.user.id), 0)
+
+        options = [
+            discord.SelectOption(label=f"{cost}pt = {desc}", value=str(cost))
+            for cost, desc in CLAIM_OPTIONS.items() if cost <= pts
+        ]
+        if not options:
+            return await interaction.followup.send(
+                "❌ You don’t have enough points to claim any reward.", ephemeral=True
+            )
+
+        select = discord.ui.Select(placeholder="Select your reward", options=options)
+        async def select_callback(i: discord.Interaction):
+            cost = int(select.values[0])
+            desc = CLAIM_OPTIONS[cost]
+            user_points[str(interaction.user.id)] -= cost
+            save_points()
+            safe = desc.split(" / ")[0].replace(" ", "-")
+            await chan.edit(name=f"{safe}-{interaction.user.name}")
+            await i.response.send_message(
+                f"✅ You claimed **{desc}** for **{cost}** points. You now have {user_points[str(interaction.user.id)]} points."
+            )
+        select.callback = select_callback
+
+        view = discord.ui.View()
+        view.add_item(select)
+        await chan.send(
+            f"{interaction.user.mention}, you have **{pts}** points. Choose your reward:",
+            view=view
+        )
 
 class ProofButton(discord.ui.View):
     @discord.ui.button(label="Open Proof Ticket", style=discord.ButtonStyle.blurple)
