@@ -1,15 +1,21 @@
-import io
 import os
 import discord
 from discord.ext import commands
 import random
 import asyncio
 import time
-import ticket_module  # ensures Python can find the Cog
+
+# 1) Create the Bot
+intents = discord.Intents.default()
+intents.members = True
+intents.message_content = True
+bot = commands.Bot(command_prefix='!', intents=intents)
+
+# 2) Load your Cog
 bot.load_extension('ticket_module')
 
+# 3) Then get the token and run
 TOKEN = os.getenv("TOKEN")
-
 if not TOKEN:
     print("❌ ERROR: Bot token not found in environment variables.")
     exit(1)
