@@ -58,21 +58,21 @@ ORDER_CHANNEL_ID      = 1378128360278065358
 PRICES_CHANNEL_ID     = 1379768871191318548
 PRICES_MESSAGE_ID     = 1394163381442969630
 
+# ====== CLAIM POINTS CONFIG ======
+CLAIM_OPTIONS = {
+    1:  "744T sheckles",
+    3:  "1x dragonfly / 200 Robux",
+    5:  "1x of any pet / $5 / 1000 Robux",
+    10: "3x of any pet / $15 / 2,500 Robux",
+    15: "cb acc or giant pet / $20 / 3,000 Robux"
+}
+
 # ————— Ticket system config —————
 STAFF_REWARDS_CHANNEL    = 1394342185637515385
 STAFF_TICKETS_CATEGORY   = 1394578106127356036
 TICKET_ARCHIVE_CHANNEL   = 1379258013285744640
 SELLER_ROLE_ID           = 1383653061632983090
 STAFF_ROLE_ID            = 1394346456546152528
-
-# ————— Claim rewards config —————
-CLAIM_OPTIONS = {
-    1:  "744T sheckles",
-    3:  "1x dragonfly / 200 Robux",
-    5:  "1x of any pet / $5 / 1000 Robux",
-    10: "3x of any pet / $15 / 2,500 Robux",
-    15: "cb acc or giant pet / $20 / 3,000 Robux",
-}
 
 # ————— Admin check helper —————
 def admin_only():
@@ -129,9 +129,9 @@ async def clean_used_links():
 # ————— Events —————
 @bot.event
 async def on_ready():
-    print(f'✅ Bot online as {bot.user}')
-    clean_used_links.start()
-    await _refresh_ticket_embeds()
+    print(f'✅ Bot is online as {bot.user} (ID: {bot.user.id})')
+    bot.add_view(ClaimButton())  # ✅ This line is required
+    bot.loop.create_task(clean_used_links())
 
 @bot.event
 async def on_member_join(member):
@@ -217,31 +217,62 @@ async def cmds(ctx):
 
 # ————— Ticket Views & Logic —————
 class ClaimButton(discord.ui.View):
-    @discord.ui.button(label="🎯 Claim Points", style=discord.ButtonStyle.primary)
-    async def open_claim(self, interaction, button):
-        await interaction.response.defer()  # acknowledge button
+    @discord.ui.button(label="Open Claim Ticket", style=discord.ButtonStyle.green)
+    async def open_claim(self, interaction: discord.Interaction, button: discord.ui.Button):
         chan = await create_ticket_channel(interaction, "claim")
-        pts = user_points.get(str(interaction.user.id), 0)
-        # send prompt in the ticket channel
-        view = discord.ui.View()
-        options = [discord.SelectOption(label=f"{cost}pt = {desc}", value=str(cost))
-                   for cost, desc in CLAIM_OPTIONS.items() if cost <= pts]
-        if not options:
-            return await chan.send(
-                f"❌ {interaction.user.mention}, you have {pts} points - not enough to claim any reward.")
-        select = discord.ui.Select(placeholder="Select your reward", options=options)
-        async def select_callback(i: discord.Interaction):
-            cost = int(select.values[0]); desc = CLAIM_OPTIONS[cost]
-            user_points[str(interaction.user.id)] -= cost; save_points()
-            safe = desc.split(" / ")[0].replace(" ", "-")
-            await chan.edit(name=f"{safe}-{interaction.user.name}")
-            await i.response.send_message(
-                f"✅ {interaction.user.mention} claimed **{desc}** for **{cost}** points. Remaining: {user_points[str(interaction.user.id)]}.")
-        select.callback = select_callback
-        view.add_item(select)
-        await chan.send(
-            f"{interaction.user.mention}, you have **{pts}** points. Choose your reward:",
-            view=view)
+        user_id = str(interaction.user.id)
+        points = user_points.get(user_id, 0)
+
+        # Show available rewards they can afford
+        affordable = {cost: reward for cost, reward in CLAIM_OPTIONS.items() if cost <= points}
+        if not affordable:
+            await chan.send(f"{interaction.user.mention} you have **{points}** points.\n❌ You don’t have enough to claim any reward.")
+            return
+
+        await chan.send(f"{interaction.user.mention}, you have **{points}** points. Choose a reward to claim:")
+        await chan.send(view=ClaimRewardDropdown(user_id, affordable))
+
+class ClaimRewardDropdown(discord.ui.View):
+    def __init__(self, user_id, options):
+        super().__init__(timeout=None)
+        self.user_id = user_id
+        self.options = options
+
+        dropdown = discord.ui.Select(
+            placeholder="Select reward to claim",
+            options=[
+                discord.SelectOption(label=f"{cost}pt - {reward}", value=str(cost))
+                for cost, reward in options.items()
+            ]
+        )
+        dropdown.callback = self.claim_callback
+        self.add_item(dropdown)
+
+    async def claim_callback(self, interaction: discord.Interaction):
+        if str(interaction.user.id) != self.user_id:
+            return await interaction.response.send_message("❌ Only the ticket owner can claim.", ephemeral=True)
+
+        selected_cost = int(interaction.data["values"][0])
+        reward = self.options[selected_cost]
+        current = user_points.get(self.user_id, 0)
+
+        if current < selected_cost:
+            return await interaction.response.send_message("❌ You no longer have enough points.", ephemeral=True)
+
+        # Deduct, rename ticket, and confirm
+        user_points[self.user_id] = current - selected_cost
+        save_points()
+
+        new_name = f"{reward.split()[0].lower()}-{interaction.user.name}".replace(" ", "-")
+        try:
+            await interaction.channel.edit(name=new_name[:100])  # Discord limit
+        except:
+            pass
+
+        await interaction.response.send_message(
+            f"✅ You claimed **{reward}** for **{selected_cost}** points.\n"
+            f"🧾 You now have **{user_points[self.user_id]}** points remaining."
+        )
 
 class ProofModal(discord.ui.Modal):
     def __init__(self):
