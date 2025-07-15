@@ -34,6 +34,8 @@ VOUCHES_CHANNEL_ID = 1378129031202865162
 ORDER_CHANNEL_ID = 1378128360278065358
 PRICES_CHANNEL_ID = 1379768871191318548
 PRICES_MESSAGE_ID = 1394163381442969630
+STAFF_REWARDS_CHANNEL = 1386706251030855740  # Archive/log channel
+
 
 @bot.event
 async def on_ready():
@@ -297,5 +299,52 @@ async def close(ctx):
 
     # Confirm
     await ctx.send(f"🔒 Ticket closed by {ctx.author.mention}. Admins may now delete or archive.")
+
+@bot.command()
+@commands.has_permissions(administrator=True)
+async def delete(ctx):
+    """Deletes the ticket without transcript archive."""
+    if not isinstance(ctx.channel, discord.TextChannel):
+        return await ctx.send("❌ This command must be used inside a ticket channel.")
+    
+    await ctx.send("🧹 Deleting this ticket in 3 seconds...")
+    await asyncio.sleep(3)
+    await ctx.channel.delete()
+
+@bot.command()
+async def close(ctx):
+    """Closes the ticket: renames, locks, removes non-admins, and saves transcript."""
+    if not isinstance(ctx.channel, discord.TextChannel):
+        return await ctx.send("❌ This command can only be used in ticket channels.")
+
+    guild = ctx.guild
+    admins = [m for m in guild.members if m.guild_permissions.administrator]
+
+    # Lock the channel for everyone
+    await ctx.channel.set_permissions(guild.default_role, view_channel=False)
+
+    # Remove all non-admin members
+    for target in ctx.channel.overwrites:
+        if isinstance(target, discord.Member) and not target.guild_permissions.administrator:
+            await ctx.channel.set_permissions(target, overwrite=None)
+
+    # Rename the channel to "closed"
+    await ctx.channel.edit(name="closed")
+
+    # Generate transcript
+    transcript = io.StringIO()
+    async for message in ctx.channel.history(limit=1000, oldest_first=True):
+        timestamp = message.created_at.strftime('%Y-%m-%d %H:%M:%S')
+        author = f"{message.author.name}#{message.author.discriminator}"
+        content = message.content or "[Embed/Attachment]"
+        transcript.write(f"[{timestamp}] {author}: {content}\n")
+
+    transcript.seek(0)
+    file = discord.File(transcript, filename=f"{ctx.channel.name}_transcript.txt")
+    archive_channel = bot.get_channel(STAFF_REWARDS_CHANNEL)
+    if archive_channel:
+        await archive_channel.send(f"📄 Transcript for `{ctx.channel.name}`", file=file)
+
+    await ctx.send(f"🔒 Ticket closed by {ctx.author.mention}. Transcript archived.")
 
 bot.run(TOKEN)
