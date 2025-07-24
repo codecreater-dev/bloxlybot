@@ -153,8 +153,8 @@ async def payment(ctx):
             "⚠️ **WHEN PAYING:**\n"
             "➡️ **DO NOT PUT ANYTHING IN THE NOTE**\n"
             "➡️ **ONLY PUT YOUR TOTAL AMOUNT**\n\n"
-            "**[CLICK HERE TO PAY VIA CASHAPP](https://cash.app/$bloxlymarket)**\n"
-	    "**[Lemonade](https://cash.app/$bloxly)**\n\u200b"
+            "**[CLICK HERE TO PAY VIA CASHAPP](https://cash.app/$bloxlymarket)**\n\n"
+	    "**[(Lemonade) CLICK HERE TO PAY VIA CASHAPP](https://cash.app/$bloxly)**\n\u200b"
 
         ),
         inline=False
