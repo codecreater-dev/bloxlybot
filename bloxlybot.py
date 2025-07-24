@@ -96,6 +96,8 @@ async def gardenps(ctx):
         color=0x2ecc71
     )
     await ctx.send(embed=embed)
+    # 📣 Reminder message
+    await ctx.send("📣 **Ping @seller when you have joined the private server!**")
 
 @bot.command()
 @admin_only()
@@ -151,7 +153,9 @@ async def payment(ctx):
             "⚠️ **WHEN PAYING:**\n"
             "➡️ **DO NOT PUT ANYTHING IN THE NOTE**\n"
             "➡️ **ONLY PUT YOUR TOTAL AMOUNT**\n\n"
-            "**[CLICK HERE TO PAY VIA CASHAPP](https://cash.app/$bloxlymarket)**\n\u200b"
+            "**[CLICK HERE TO PAY VIA CASHAPP](https://cash.app/$bloxlymarket)**\n"
+	    "**[Lemonade](https://cash.app/$bloxly)**\n\u200b"
+
         ),
         inline=False
     )
@@ -185,6 +189,14 @@ async def clean_used_links():
             if now - used_links[link] > REFRESH_TIME:
                 del used_links[link]
         await asyncio.sleep(60)
+
+@bot.command(name="price")
+async def price_alias(ctx):
+    await prices(ctx)
+
+@bot.command(name="payments")
+async def payments_alias(ctx):
+    await payment(ctx)
 
 # ✅ Add this for async extension loading and startup
 async def main():
