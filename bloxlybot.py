@@ -170,6 +170,8 @@ async def payment(ctx):
     )
 
     await ctx.send(embed=embed)
+    await ctx.send("📸 **Send a screenshot with your username and email used for the payment.**")
+
 
 @bot.command()
 async def cmds(ctx):
