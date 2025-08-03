@@ -200,6 +200,32 @@ async def price_alias(ctx):
 async def payments_alias(ctx):
     await payment(ctx)
 
+@bot.event
+async def on_message(message):
+    # Don't react to bot messages
+    if message.author.bot:
+        return
+
+    # React in the specific voting channel
+    if message.channel.id == 1401443587903852594:
+        try:
+            # Custom emojis (make sure bot has access to them)
+            w_emoji = "<:w_:1401444970216427520>"
+            l_emoji = "<:Le:1401444943356100731>"
+
+            # React with both emojis
+            await message.add_reaction(w_emoji)
+            await message.add_reaction(l_emoji)
+        except Exception as e:
+            print(f"❌ Failed to react in voting channel: {e}")
+
+    # Also preserve the existing logic (like vouches)
+    if message.channel.id == VOUCHES_CHANNEL_ID and not message.author.bot:
+        await message.add_reaction("❤️")
+
+    # Process any commands
+    await bot.process_commands(message)
+
 # ✅ Add this for async extension loading and startup
 async def main():
     try:
