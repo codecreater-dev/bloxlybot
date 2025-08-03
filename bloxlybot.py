@@ -72,12 +72,6 @@ async def on_member_join(member):
         await asyncio.sleep(5)
         await msg.delete()
 
-@bot.event
-async def on_message(message):
-    if message.channel.id == VOUCHES_CHANNEL_ID and not message.author.bot:
-        await message.add_reaction("❤️")
-    await bot.process_commands(message)
-
 def admin_only():
     async def predicate(ctx):
         if ctx.command.name in ["payment", "prices"]:
@@ -207,60 +201,38 @@ async def clean_used_links():
                 del used_links[link]
         await asyncio.sleep(60)
 
-@bot.command(name="price")
-async def price_alias(ctx):
-    await prices(ctx)
-
-@bot.command(name="payments")
-async def payments_alias(ctx):
-    await payment(ctx)
-
 @bot.event
 async def on_message(message):
-    # Don't react to bot messages
     if message.author.bot:
         return
 
-    # React in the specific voting channel
+    # 🎯 W/L Voting reactions
     if message.channel.id == 1401443587903852594:
         try:
-            # Custom emojis (make sure bot has access to them)
             w_emoji = "<:w_:1401444970216427520>"
             l_emoji = "<:Le:1401444943356100731>"
-
-            # React with both emojis
             await message.add_reaction(w_emoji)
             await message.add_reaction(l_emoji)
         except Exception as e:
             print(f"❌ Failed to react in voting channel: {e}")
 
-    # Also preserve the existing logic (like vouches)
-    if message.channel.id == VOUCHES_CHANNEL_ID and not message.author.bot:
+    # ❤️ Vouch reaction
+    if message.channel.id == VOUCHES_CHANNEL_ID:
         await message.add_reaction("❤️")
 
-    # Process any commands
-    await bot.process_commands(message)
-
-@bot.event
-async def on_message(message):
-    if message.author.bot:
-        return
-
+    # 📊 Track messages per user
     user_id = str(message.author.id)
     timestamp = datetime.utcnow().isoformat()
-
     if user_id not in message_data:
         message_data[user_id] = []
-
     message_data[user_id].append(timestamp)
-
-    # Optional: keep last 1000 timestamps per user
     if len(message_data[user_id]) > 1000:
         message_data[user_id] = message_data[user_id][-1000:]
-
     save_data()
 
+    # ✅ Always process bot commands last
     await bot.process_commands(message)
+
 
 @bot.command()
 async def msgs(ctx, member: discord.Member = None):
