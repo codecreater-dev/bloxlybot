@@ -48,7 +48,7 @@ REFRESH_TIME = 300  # 5 minutes
 VOUCHES_CHANNEL_ID = 1378129031202865162
 ORDER_CHANNEL_ID = 1378128360278065358
 PRICES_CHANNEL_ID = 1379768871191318548
-PRICES_MESSAGE_ID = 1396499645701820557
+PRICES_MESSAGE_ID = 1403862540647268363
 
 @bot.event
 async def on_ready():
@@ -173,7 +173,7 @@ async def payment(ctx):
         name="__**━━ 🛒 WEBSITE STORE ━━**__",
         value=(
             "⚠️ **ONLY USE THE WEBSITE IF YOU DON'T HAVE OTHER PAYMENT OPTIONS**\n\n"
-            "**[BloxlyMart Store](https://payhip.com/BloxlyMarket)**\n\u200b"
+            "**[BloxlyMart Store](http://bloxly.shop/)**\n\u200b"
         ),
         inline=False
     )
