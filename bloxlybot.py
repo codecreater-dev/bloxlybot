@@ -260,6 +260,25 @@ async def msgs(ctx, member: discord.Member = None):
 
     await ctx.send(embed=embed)
 
+@bot.command()
+async def invite(ctx):
+    message = (
+        "**📢 How to Earn More Invites & Rewards!**\n\n"
+        "1️⃣ Invite your friends to join our server.\n"
+        "2️⃣ Check rewards in <#1394342185637515385>.\n"
+        "3️⃣ Use `/invites` in <#1379261522303254568> to track your progress.\n\n"
+        "⚠️ Reminder: Your invites only count if your friends join AND stay in the server!\n\n"
+        "**🔥 Easy Invite Opportunities:**\n"
+        "You can DM members from these servers to get faster invites and more rewards:\n"
+        "- https://discord.gg/growgardenstock\n"
+        "- https://discord.gg/growagardentrades\n"
+        "- https://discord.gg/growagardenstore\n"
+        "- https://discord.gg/rogarden\n"
+        "- https://discord.gg/growagarden\n"
+        "- https://discord.com/invite/petmart\n"
+    )
+    await ctx.send(message)
+
 # ✅ Add this for async extension loading and startup
 async def main():
     try:
