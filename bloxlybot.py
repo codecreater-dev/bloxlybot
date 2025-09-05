@@ -233,33 +233,6 @@ async def on_message(message):
     # ✅ Always process bot commands last
     await bot.process_commands(message)
 
-
-@bot.command()
-async def msgs(ctx, member: discord.Member = None):
-    member = member or ctx.author
-    user_id = str(member.id)
-
-    if user_id not in message_data:
-        return await ctx.send(f"📭 No message data found for {member.mention}.")
-
-    now = datetime.utcnow()
-    timestamps = [datetime.fromisoformat(ts) for ts in message_data[user_id]]
-
-    total = len(timestamps)
-    last_24h = sum(ts > now - timedelta(days=1) for ts in timestamps)
-    last_7d = sum(ts > now - timedelta(days=7) for ts in timestamps)
-
-    embed = discord.Embed(
-        title=f"📈 Message Stats for {member.display_name}",
-        color=discord.Color.teal()
-    )
-    embed.add_field(name="🗓️ Past 24 Hours", value=f"`{last_24h}` messages", inline=False)
-    embed.add_field(name="📅 Past 7 Days", value=f"`{last_7d}` messages", inline=False)
-    embed.add_field(name="📦 Total Tracked", value=f"`{total}` messages", inline=False)
-    embed.set_footer(text="Live stats across all channels since tracking began")
-
-    await ctx.send(embed=embed)
-
 @bot.command()
 async def invite(ctx):
     message = (
@@ -270,12 +243,12 @@ async def invite(ctx):
         "⚠️ Reminder: Your invites only count if your friends join AND stay in the server!\n\n"
         "**🔥 Easy Invite Opportunities:**\n"
         "You can DM members from these servers to get faster invites and more rewards:\n"
-        "- https://discord.gg/growgardenstock\n"
-        "- https://discord.gg/growagardentrades\n"
-        "- https://discord.gg/growagardenstore\n"
-        "- https://discord.gg/rogarden\n"
-        "- https://discord.gg/growagarden\n"
-        "- https://discord.com/invite/petmart\n"
+        "- <https://discord.gg/growgardenstock>\n"
+        "- <https://discord.gg/growagardentrades>\n"
+        "- <https://discord.gg/growagardenstore>\n"
+        "- <https://discord.gg/rogarden>\n"
+        "- <https://discord.gg/growagarden>\n"
+        "- <https://discord.com/invite/petmart>\n"
     )
     await ctx.send(message)
 
