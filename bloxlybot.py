@@ -1,28 +1,15 @@
-import io
 import os
 import discord
 from discord.ext import commands
 import random
 import asyncio
 import time
-import json
-from datetime import datetime, timedelta
+import re
 
-DATA_FILE = "messages.json"
-
-# Load existing message data or initialize new one
-try:
-    with open(DATA_FILE, "r") as f:
-        message_data = json.load(f)
-except FileNotFoundError:
-    message_data = {}
-
-def save_data():
-    with open(DATA_FILE, "w") as f:
-        json.dump(message_data, f, indent=2)
-
+# ----------------------------
+# Discord Bot Setup
+# ----------------------------
 TOKEN = os.getenv("TOKEN")
-
 if not TOKEN:
     print("❌ ERROR: Bot token not found in environment variables.")
     exit(1)
@@ -30,9 +17,11 @@ if not TOKEN:
 intents = discord.Intents.default()
 intents.members = True
 intents.message_content = True
-
 bot = commands.Bot(command_prefix='!', intents=intents)
 
+# ----------------------------
+# Config
+# ----------------------------
 PRIVATE_SERVER_LINKS = [
     "https://www.roblox.com/share?code=7cbd27e134dc14419dc6f59f0db4fae2&type=Server",
     "https://www.roblox.com/share?code=1c22942037557d45a6437c8d9ce795ec&type=Server",
@@ -41,7 +30,6 @@ PRIVATE_SERVER_LINKS = [
     "https://www.roblox.com/share?code=c78a76c177dad84bb7db98308c6b11ce&type=Server",
     "https://www.roblox.com/share?code=c06c4e3ceb7bb644bfd8af298eb18d25&type=Server",
 ]
-
 used_links = {}
 REFRESH_TIME = 300  # 5 minutes
 
@@ -49,16 +37,54 @@ VOUCHES_CHANNEL_ID = 1378129031202865162
 ORDER_CHANNEL_ID = 1378128360278065358
 PRICES_CHANNEL_ID = 1379768871191318548
 PRICES_MESSAGE_ID = 1403862540647268363
+TICKET_CATEGORY_ID = 1378491378518200394
+VERIFIED_ROLE_ID = 1378477855532519504
 
+# Store vouch messages for ticket system
+vouch_messages = {}  # {vouch_channel_message_id: ticket_creator_id}
+
+# ----------------------------
+# Helper Functions
+# ----------------------------
+def admin_only():
+    async def predicate(ctx):
+        if ctx.author.guild_permissions.administrator:
+            return True
+        await ctx.send("❌ You don't have access to this command.")
+        return False
+    return commands.check(predicate)
+
+async def get_ticket_creator(channel):
+    # Check permission overwrites for the ticket creator
+    for member, perms in channel.overwrites.items():
+        if isinstance(member, discord.Member) and not member.bot:
+            if perms.send_messages and perms.view_channel:
+                return member
+    # Fallback: parse user ID from channel name
+    match = re.search(r'\d{17,20}', channel.name)
+    if match:
+        return channel.guild.get_member(int(match.group()))
+    return None
+
+async def clean_used_links():
+    while True:
+        now = time.time()
+        for link in list(used_links):
+            if now - used_links[link] > REFRESH_TIME:
+                del used_links[link]
+        await asyncio.sleep(60)
+
+# ----------------------------
+# Events
+# ----------------------------
 @bot.event
 async def on_ready():
     print(f'✅ Bot is online as {bot.user} (ID: {bot.user.id})')
-    print(f'📦 Loaded extensions: {list(bot.extensions.keys())}')
-    print(f'🛠️ Registered cogs: {list(bot.cogs.keys())}')
     bot.loop.create_task(clean_used_links())
 
 @bot.event
 async def on_member_join(member):
+    # Welcome messages
     order_channel = bot.get_channel(ORDER_CHANNEL_ID)
     vouch_channel = bot.get_channel(VOUCHES_CHANNEL_ID)
 
@@ -72,16 +98,39 @@ async def on_member_join(member):
         await asyncio.sleep(5)
         await msg.delete()
 
-def admin_only():
-    async def predicate(ctx):
-        if ctx.command.name in ["payment", "prices"]:
-            return True
-        if ctx.author.guild_permissions.administrator:
-            return True
-        await ctx.send("❌ You don't have access to this command.")
-        return False
-    return commands.check(predicate)
+@bot.event
+async def on_message(message):
+    if message.author.bot:
+        await bot.process_commands(message)
+        return
 
+    # Voting reactions
+    if message.channel.id == 1401443587903852594:
+        try:
+            await message.add_reaction("<:w_:1401444970216427520>")
+            await message.add_reaction("<:Le:1401444943356100731>")
+        except Exception as e:
+            print(f"❌ Failed to react in voting channel: {e}")
+
+    # Vouch reaction
+    if message.channel.id == VOUCHES_CHANNEL_ID:
+        await message.add_reaction("❤️")
+
+        # Delete vouch request if ticket creator posts
+        for msg_id, user_id in list(vouch_messages.items()):
+            if message.author.id == user_id:
+                try:
+                    msg = await message.channel.fetch_message(msg_id)
+                    await msg.delete()
+                    del vouch_messages[msg_id]
+                except:
+                    pass
+
+    await bot.process_commands(message)
+
+# ----------------------------
+# Commands
+# ----------------------------
 @bot.command()
 @admin_only()
 async def gardenps(ctx):
@@ -105,7 +154,6 @@ async def gardenps(ctx):
         color=0x2ecc71
     )
     await ctx.send(embed=embed)
-    # 📣 Reminder message
     await ctx.send("📣 **Ping @seller when you have joined the private server!**")
 
 @bot.command()
@@ -148,39 +196,25 @@ async def payment(ctx):
     )
 
     embed.add_field(
-        name="__**━━ <:paypal:1388958258559189137> PAYPAL ━━**__",
-        value=(
-            "⚠️ **DO NOT PUT ANYTHING IN THE PAYMENT NOTE!**\n\n"
-            "**Paypal:** **[Click Here](https://www.paypal.me/josephc2421)**\n"
-        ),
+        name="__**━━ PAYPAL ━━**__",
+        value="⚠️ **DO NOT PUT ANYTHING IN THE PAYMENT NOTE!**\n\n**Paypal:** [Click Here](https://www.paypal.me/josephc2421)",
         inline=False
     )
 
     embed.add_field(
-        name="__**━━ <:cashapp:1388957465474764950> CASHAPP ━━**__",
-        value=(
-            "⚠️ **WHEN PAYING:**\n"
-            "➡️ **DO NOT PUT ANYTHING IN THE NOTE**\n"
-            "➡️ **PUT A PERIOD IN THE NOTE ONLY!**\n\n"
-            "**[CLICK HERE TO PAY VIA CASHAPP](https://cash.app/$bloxlymarket)**\n\n"
-	    "**[(Lemonade) CLICK HERE TO PAY VIA CASHAPP](https://cash.app/$bloxly)**\n\u200b"
-
-        ),
+        name="__**━━ CASHAPP ━━**__",
+        value="⚠️ **PUT A PERIOD IN THE NOTE ONLY!**\n\n[Pay via CashApp](https://cash.app/$bloxlymarket)\n[Pay via Lemonade](https://cash.app/$bloxly)",
         inline=False
     )
 
     embed.add_field(
-        name="__**━━ 🛒 WEBSITE STORE ━━**__",
-        value=(
-            "⚠️ **ONLY USE THE WEBSITE IF YOU DON'T HAVE OTHER PAYMENT OPTIONS**\n\n"
-            "**[BloxlyMart Store](http://bloxly.shop/)**\n\u200b"
-        ),
+        name="__**━━ WEBSITE STORE ━━**__",
+        value="⚠️ **ONLY USE THE WEBSITE IF YOU DON'T HAVE OTHER PAYMENT OPTIONS**\n\n[BloxlyMart Store](http://bloxly.shop/)",
         inline=False
     )
 
     await ctx.send(embed=embed)
     await ctx.send("📸 **Send a screenshot with your username and email used for the payment.**")
-
 
 @bot.command()
 async def cmds(ctx):
@@ -193,51 +227,6 @@ async def cmds(ctx):
     ]
     await ctx.send("**Available Commands:**\n" + "\n".join(cmds_list))
 
-async def clean_used_links():
-    while True:
-        now = time.time()
-        for link in list(used_links):
-            if now - used_links[link] > REFRESH_TIME:
-                del used_links[link]
-        await asyncio.sleep(60)
-
-@bot.event
-async def on_message(message):
-    if message.author.bot:
-        return
-
-    # 🎯 W/L Voting reactions
-    if message.channel.id == 1401443587903852594:
-        try:
-            w_emoji = "<:w_:1401444970216427520>"
-            l_emoji = "<:Le:1401444943356100731>"
-            await message.add_reaction(w_emoji)
-            await message.add_reaction(l_emoji)
-        except Exception as e:
-            print(f"❌ Failed to react in voting channel: {e}")
-
-    # ❤️ Vouch reaction
-    if message.channel.id == VOUCHES_CHANNEL_ID:
-        await message.add_reaction("❤️")
-
-    # Delete vouch request when ticket creator posts in vouches channel
-    if message.author.bot:
-        await bot.process_commands(message)
-        return
-
-    if message.channel.id == VOUCHES_CHANNEL_ID:
-        for msg_id, user_id in list(vouch_messages.items()):
-            if message.author.id == user_id:
-                try:
-                    msg = await message.channel.fetch_message(msg_id)
-                    await msg.delete()
-                    del vouch_messages[msg_id]
-                except:
-                    pass
-
-    # ✅ Always process bot commands last
-    await bot.process_commands(message)
-
 @bot.command()
 async def invite(ctx):
     message = (
@@ -247,7 +236,6 @@ async def invite(ctx):
         "3️⃣ Use `/invites` in <#1379261522303254568> to track your progress.\n\n"
         "⚠️ Reminder: Your invites only count if your friends join AND stay in the server!\n\n"
         "**🔥 Easy Invite Opportunities:**\n"
-        "You can DM members from these servers to get faster invites and more rewards:\n"
         "- <https://discord.gg/growgardenstock>\n"
         "- <https://discord.gg/growagardentrades>\n"
         "- <https://discord.gg/growagardenstore>\n"
@@ -257,39 +245,6 @@ async def invite(ctx):
     )
     await ctx.send(message)
 
-from discord.ext import commands
-
-# Store ticket creators
-ticket_creators = {}  # {ticket_channel_id: user_id}
-vouch_messages = {}   # {vouch_channel_message_id: ticket_creator_id}
-
-import re
-import discord
-from discord.ext import commands
-
-TICKET_CATEGORY_ID = 1378491378518200394
-VERIFIED_ROLE_ID = 1378477855532519504
-
-# Track vouch request messages
-vouch_messages = {}  # {vouch_channel_message_id: ticket_creator_id}
-
-
-# Helper to detect the actual ticket creator
-async def get_ticket_creator(channel):
-    # 1️⃣ Check permission overwrites
-    for overwrite in channel.overwrites:
-        member = overwrite[0]
-        perms = overwrite[1]
-        if isinstance(member, discord.Member) and not member.bot:
-            if perms.send_messages and perms.view_channel:
-                return member
-    # 2️⃣ Fallback: check channel name for user ID
-    match = re.search(r'\d{17,20}', channel.name)
-    if match:
-        return channel.guild.get_member(int(match.group()))
-    return None
-
-# !done command for admins
 @bot.command()
 @commands.has_permissions(administrator=True)
 async def done(ctx):
@@ -311,15 +266,16 @@ async def done(ctx):
         except discord.Forbidden:
             await ctx.send(f"⚠️ Cannot assign role to {creator.mention}.")
 
-    # Send Ticket Tool commands as text
+    # Send ticket close commands
     await ctx.send("/transcript")
     await ctx.send("/close")
 
-    # Send vouch request without mentioning role
-    vouch_msg = await vouches_channel.send(
-        f"{creator.mention}, please leave a vouch! ✅"
-    )
+    # Send vouch request
+    vouch_msg = await vouches_channel.send(f"{creator.mention}, please leave a vouch! ✅")
     vouch_messages[vouch_msg.id] = creator.id
 
+# ----------------------------
+# Start bot
+# ----------------------------
 if __name__ == "__main__":
-    asyncio.run(main())
+    asyncio.run(bot.start(TOKEN))
