@@ -220,15 +220,20 @@ async def on_message(message):
     if message.channel.id == VOUCHES_CHANNEL_ID:
         await message.add_reaction("❤️")
 
-    # 📊 Track messages per user
-    user_id = str(message.author.id)
-    timestamp = datetime.utcnow().isoformat()
-    if user_id not in message_data:
-        message_data[user_id] = []
-    message_data[user_id].append(timestamp)
-    if len(message_data[user_id]) > 1000:
-        message_data[user_id] = message_data[user_id][-1000:]
-    save_data()
+    # Delete vouch request when ticket creator posts in vouches channel
+    if message.author.bot:
+        await bot.process_commands(message)
+        return
+
+    if message.channel.id == VOUCHES_CHANNEL_ID:
+        for msg_id, user_id in list(vouch_messages.items()):
+            if message.author.id == user_id:
+                try:
+                    msg = await message.channel.fetch_message(msg_id)
+                    await msg.delete()
+                    del vouch_messages[msg_id]
+                except:
+                    pass
 
     # ✅ Always process bot commands last
     await bot.process_commands(message)
@@ -316,23 +321,6 @@ async def done(ctx):
         f"{creator.mention}, please leave a vouch! ✅"
     )
     vouch_messages[vouch_msg.id] = creator.id
-
-# Delete vouch request when ticket creator posts in vouches channel
-@bot.event
-async def on_message(message):
-    if message.author.bot:
-        await bot.process_commands(message)
-        return
-
-    if message.channel.id == VOUCHES_CHANNEL_ID:
-        for msg_id, user_id in list(vouch_messages.items()):
-            if message.author.id == user_id:
-                try:
-                    msg = await message.channel.fetch_message(msg_id)
-                    await msg.delete()
-                    del vouch_messages[msg_id]
-                except:
-                    pass
 
     await bot.process_commands(message)
 
