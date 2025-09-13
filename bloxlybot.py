@@ -267,9 +267,9 @@ async def done(ctx):
         except discord.Forbidden:
             await ctx.send(f"⚠️ Cannot assign role to {creator.mention}.")
 
-    # Rename the ticket channel to indicate it is closed
+    # Rename the ticket channel to "filled"
     try:
-        await ctx.channel.edit(name=f"closed-{ctx.channel.name}")
+        await ctx.channel.edit(name="filled")
     except discord.Forbidden:
         await ctx.send("⚠️ Cannot rename this ticket channel.")
 
@@ -279,11 +279,23 @@ async def done(ctx):
         f"📢 Remember to leave a vouch in {vouches_channel.mention}."
     )
 
-    # Track vouch message for deletion if the user posts again
+    # Send vouch request
     vouch_msg = await vouches_channel.send(
         f"{creator.mention}, please leave a vouch! ✅"
     )
     vouch_messages[vouch_msg.id] = creator.id
+
+    # Automatically delete vouch request after 30 minutes
+    async def delete_vouch_msg():
+        await asyncio.sleep(30 * 60)  # 30 minutes
+        try:
+            await vouch_msg.delete()
+            if vouch_msg.id in vouch_messages:
+                del vouch_messages[vouch_msg.id]
+        except:
+            pass
+
+    bot.loop.create_task(delete_vouch_msg())
 
 # ----------------------------
 # Start bot
