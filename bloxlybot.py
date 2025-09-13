@@ -254,8 +254,6 @@ async def invite(ctx):
 
 from discord.ext import commands
 
-bot = commands.Bot(command_prefix="!")
-
 # Store ticket creators
 ticket_creators = {}  # {ticket_channel_id: user_id}
 vouch_messages = {}   # {vouch_channel_message_id: ticket_creator_id}
