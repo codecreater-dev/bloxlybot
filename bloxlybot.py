@@ -286,29 +286,55 @@ async def done(ctx):
     except discord.Forbidden:
         await ctx.send("⚠️ Cannot rename this ticket channel.")
 
-    # Send order completion message
+    # Send order completion + transcript in the ticket
     await ctx.send(
         f"✅ Your order is filled, {creator.mention}! Thank you for purchasing.\n"
         f"📢 Remember to leave a vouch in {vouches_channel.mention}."
     )
+    await ctx.send("$transcript")
 
-    # Send vouch request
+    # Send vouch request in the vouches channel
     vouch_msg = await vouches_channel.send(
         f"{creator.mention}, please leave a vouch! ✅"
     )
-    vouch_messages[vouch_msg.id] = creator.id
+    vouch_messages[vouch_msg.id] = (creator.id, ctx.channel.id)  # store user + ticket channel
 
-    # Automatically delete vouch request after 30 minutes
-    async def delete_vouch_msg():
-        await asyncio.sleep(30 * 60)  # 30 minutes
+
+@bot.event
+async def on_message(message):
+    if message.author.bot:
+        return
+
+    # ❤️ Auto-add reaction in vouches channel
+    if message.channel.id == VOUCHES_CHANNEL_ID:
+        await message.add_reaction("❤️")
+
+        # Check if this user is linked to a vouch request
+        for msg_id, (user_id, ticket_channel_id) in list(vouch_messages.items()):
+            if message.author.id == user_id:
+                try:
+                    # Delete the vouch request message
+                    vouch_msg = await message.channel.fetch_message(msg_id)
+                    await vouch_msg.delete()
+                    del vouch_messages[msg_id]
+
+                    # Send $close in the user's ticket channel
+                    ticket_channel = message.guild.get_channel(ticket_channel_id)
+                    if ticket_channel:
+                        await ticket_channel.send("$close")
+                except:
+                    pass
+
+    # 🎯 W/L Voting reactions
+    if message.channel.id == 1401443587903852594:
         try:
-            await vouch_msg.delete()
-            if vouch_msg.id in vouch_messages:
-                del vouch_messages[vouch_msg.id]
-        except:
-            pass
+            await message.add_reaction("<:w_:1401444970216427520>")
+            await message.add_reaction("<:Le:1401444943356100731>")
+        except Exception as e:
+            print(f"❌ Failed to react in voting channel: {e}")
 
-    bot.loop.create_task(delete_vouch_msg())
+    # ✅ Always process bot commands last
+    await bot.process_commands(message)
 
 # ----------------------------
 # Start bot
