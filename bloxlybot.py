@@ -74,6 +74,18 @@ async def clean_used_links():
                 del used_links[link]
         await asyncio.sleep(60)
 
+async def impersonate_and_close(channel, user):
+    """Send $close as if the ticket creator typed it (via webhook)."""
+    webhook = await channel.create_webhook(name=user.name)
+    try:
+        await webhook.send(
+            "$close",
+            username=user.name,
+            avatar_url=user.display_avatar.url
+        )
+    finally:
+        await webhook.delete()
+
 # ----------------------------
 # Events
 # ----------------------------
@@ -116,10 +128,12 @@ async def on_message(message):
                     await vouch_msg.delete()
                     del vouch_messages[msg_id]
 
-                    # Send $close in the user's ticket channel
+                    # Send $close in the user's ticket channel (via webhook)
                     ticket_channel = message.guild.get_channel(ticket_channel_id)
                     if ticket_channel:
-                        await ticket_channel.send("$close")
+                        creator = await get_ticket_creator(ticket_channel)
+                        if creator:
+                            await impersonate_and_close(ticket_channel, creator)
                 except:
                     pass
 
@@ -152,11 +166,7 @@ async def gardenps(ctx):
 
     embed = discord.Embed(
         title="✅ Join the Private Server",
-        description=(
-            "Click the link below or copy it manually:\n"
-            f"```{chosen}```\n"
-            f"🔗 [Join Server]({chosen})"
-        ),
+        description=(f"Click the link below or copy it manually:\n```{chosen}```\n🔗 [Join Server]({chosen})"),
         color=0x2ecc71
     )
     await ctx.send(embed=embed)
@@ -290,7 +300,7 @@ async def done(ctx):
     vouch_msg = await vouches_channel.send(
         f"{creator.mention}, please leave a vouch! ✅"
     )
-    vouch_messages[vouch_msg.id] = (creator.id, ctx.channel.id)  # store user + ticket channel
+    vouch_messages[vouch_msg.id] = (creator.id, ctx.channel.id)
 
 # ----------------------------
 # Start bot
