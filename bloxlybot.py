@@ -322,8 +322,6 @@ async def done(ctx):
     )
     vouch_messages[vouch_msg.id] = creator.id
 
-    await bot.process_commands(message)
-
 
 # ✅ Add this for async extension loading and startup
 async def main():
