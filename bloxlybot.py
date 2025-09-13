@@ -32,6 +32,7 @@ PRICES_MESSAGE_ID = 1403862540647268363
 TICKET_CATEGORY_ID = 1378491378518200394
 VERIFIED_ROLE_ID = 1378477855532519504
 
+# Track vouch messages for automation
 vouch_messages = {}  # {vouch_msg_id: (user_id, ticket_channel_id)}
 
 # ---------------- HELPERS ----------------
@@ -123,20 +124,28 @@ async def done(ctx):
         except discord.Forbidden:
             await ctx.send("⚠️ Cannot assign role.")
 
+    # Rename the ticket
     try:
         await ctx.channel.edit(name="filled")
     except discord.Forbidden:
         await ctx.send("⚠️ Cannot rename ticket.")
 
-    # Send transcript via Ticket Tool slash command
-    for cmd in await bot.tree.fetch_commands(guild=ctx.guild):
-        if cmd.name == "transcript":
-            await cmd.callback(interaction=None, channel=ctx.channel)
-            break
+    # Send transcript command
+    await ctx.send("$transcript")
 
-    # Send vouch request
+    # Send vouch request in vouch channel
     vouch_msg = await vouch_channel.send(f"{creator.mention}, please leave a vouch! ✅")
     vouch_messages[vouch_msg.id] = (creator.id, ctx.channel.id)
+
+    # Delete vouch request automatically after 30 minutes
+    async def delete_vouch_later(message_id):
+        await asyncio.sleep(1800)
+        if message_id in vouch_messages:
+            msg = await vouch_channel.fetch_message(message_id)
+            await msg.delete()
+            del vouch_messages[message_id]
+
+    bot.loop.create_task(delete_vouch_later(vouch_msg.id))
 
 # ---------------- VOUCH DETECTION ----------------
 @bot.event
@@ -144,9 +153,9 @@ async def on_message(message):
     if message.author.bot:
         return
 
-    # Auto react in vouch channel
     if message.channel.id == VOUCHES_CHANNEL_ID:
         await message.add_reaction("❤️")
+
         for msg_id, (user_id, ticket_id) in list(vouch_messages.items()):
             if message.author.id == user_id:
                 try:
@@ -156,19 +165,12 @@ async def on_message(message):
 
                     ticket_channel = message.guild.get_channel(ticket_id)
                     if ticket_channel:
-                        # Run /close via slash command
-                        for cmd in await bot.tree.fetch_commands(guild=message.guild):
-                            if cmd.name == "close":
-                                await cmd.callback(interaction=None, channel=ticket_channel)
-                                break
+                        # Send $close command in ticket channel
+                        await ticket_channel.send("$close")
                 except:
                     pass
 
     await bot.process_commands(message)
 
 # ---------------- START BOT ----------------
-async def main():
-    await bot.start(TOKEN)
-
-import asyncio
-asyncio.run(main())
+bot.run(TOKEN)
