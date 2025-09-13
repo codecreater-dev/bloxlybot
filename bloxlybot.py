@@ -269,7 +269,6 @@ from discord.ext import commands
 
 TICKET_CATEGORY_ID = 1378491378518200394
 VERIFIED_ROLE_ID = 1378477855532519504
-VOUCHES_CHANNEL_ID = 1378129031202865162
 
 # Track vouch request messages
 vouch_messages = {}  # {vouch_channel_message_id: ticket_creator_id}
