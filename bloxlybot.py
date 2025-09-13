@@ -260,18 +260,29 @@ async def done(ctx):
     role = ctx.guild.get_role(VERIFIED_ROLE_ID)
     vouches_channel = ctx.guild.get_channel(VOUCHES_CHANNEL_ID)
 
+    # Assign verified role
     if creator and role:
         try:
             await creator.add_roles(role)
         except discord.Forbidden:
             await ctx.send(f"⚠️ Cannot assign role to {creator.mention}.")
 
-    # Send ticket close commands
-    await ctx.send("/transcript")
-    await ctx.send("/close")
+    # Rename the ticket channel to indicate it is closed
+    try:
+        await ctx.channel.edit(name=f"closed-{ctx.channel.name}")
+    except discord.Forbidden:
+        await ctx.send("⚠️ Cannot rename this ticket channel.")
 
-    # Send vouch request
-    vouch_msg = await vouches_channel.send(f"{creator.mention}, please leave a vouch! ✅")
+    # Send order completion message
+    await ctx.send(
+        f"✅ Your order is filled, {creator.mention}! Thank you for purchasing.\n"
+        f"📢 Remember to leave a vouch in {vouches_channel.mention}."
+    )
+
+    # Track vouch message for deletion if the user posts again
+    vouch_msg = await vouches_channel.send(
+        f"{creator.mention}, please leave a vouch! ✅"
+    )
     vouch_messages[vouch_msg.id] = creator.id
 
 # ----------------------------
