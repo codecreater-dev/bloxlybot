@@ -77,6 +77,7 @@ async def on_ready():
 async def on_member_join(member):
     order_channel = bot.get_channel(ORDER_CHANNEL_ID)
     vouch_channel = bot.get_channel(VOUCHES_CHANNEL_ID)
+    event_channel = bot.get_channel(1407220478392926239)  # New event channel
 
     if order_channel:
         msg = await order_channel.send(f"🛍️ {member.mention} Buy Pets/Request Our Services Here! 🛍️")
@@ -85,6 +86,11 @@ async def on_member_join(member):
 
     if vouch_channel:
         msg = await vouch_channel.send(f"🎉 {member.mention} Check Out Our Reputable Vouches! 🎉")
+        await asyncio.sleep(5)
+        await msg.delete()
+
+    if event_channel:
+        msg = await event_channel.send(f"🎁 {member.mention} Check out our huge event giveaways! 🎁")
         await asyncio.sleep(5)
         await msg.delete()
 
