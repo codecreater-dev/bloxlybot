@@ -100,11 +100,37 @@ async def on_member_join(member):
 
 @bot.event
 async def on_message(message):
+   @bot.event
+async def on_message(message):
     if message.author.bot:
-        await bot.process_commands(message)
         return
 
-    # Voting reactions
+    # ❤️ Auto-add reaction in vouches channel
+    if message.channel.id == VOUCHES_CHANNEL_ID:
+        await message.add_reaction("❤️")
+
+        # Check if this user is the one linked to a vouch request
+        for msg_id, user_id in list(vouch_messages.items()):
+            if message.author.id == user_id:
+                try:
+                    # Delete the vouch request message
+                    vouch_msg = await message.channel.fetch_message(msg_id)
+                    await vouch_msg.delete()
+                    del vouch_messages[msg_id]
+
+                    # Find the ticket channel where this user was the creator
+                    for channel in message.guild.channels:
+                        if channel.category_id == TICKET_CATEGORY_ID:
+                            creator = await get_ticket_creator(channel)
+                            if creator and creator.id == user_id:
+                                # Send transcript & close commands
+                                await channel.send("$transcript")
+                                await channel.send("$close")
+                                break
+                except:
+                    pass
+
+    # 🎯 W/L Voting reactions
     if message.channel.id == 1401443587903852594:
         try:
             await message.add_reaction("<:w_:1401444970216427520>")
@@ -112,20 +138,7 @@ async def on_message(message):
         except Exception as e:
             print(f"❌ Failed to react in voting channel: {e}")
 
-    # Vouch reaction
-    if message.channel.id == VOUCHES_CHANNEL_ID:
-        await message.add_reaction("❤️")
-
-        # Delete vouch request if ticket creator posts
-        for msg_id, user_id in list(vouch_messages.items()):
-            if message.author.id == user_id:
-                try:
-                    msg = await message.channel.fetch_message(msg_id)
-                    await msg.delete()
-                    del vouch_messages[msg_id]
-                except:
-                    pass
-
+    # ✅ Always process bot commands last
     await bot.process_commands(message)
 
 # ----------------------------
