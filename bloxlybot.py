@@ -321,15 +321,5 @@ async def done(ctx):
     )
     vouch_messages[vouch_msg.id] = creator.id
 
-
-# ✅ Add this for async extension loading and startup
-async def main():
-    try:
-        await bot.load_extension("ticket_module")
-        print("✅ ticket_module loaded successfully")
-    except Exception as e:
-        print(f"❌ Failed to load ticket_module: {e}")
-    await bot.start(TOKEN)
-
 if __name__ == "__main__":
     asyncio.run(main())
