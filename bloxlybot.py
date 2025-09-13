@@ -41,7 +41,7 @@ TICKET_CATEGORY_ID = 1378491378518200394
 VERIFIED_ROLE_ID = 1378477855532519504
 
 # Store vouch messages for ticket system
-vouch_messages = {}  # {vouch_channel_message_id: ticket_creator_id}
+vouch_messages = {}  # {vouch_channel_message_id: (ticket_creator_id, ticket_channel_id)}
 
 # ----------------------------
 # Helper Functions
@@ -100,8 +100,6 @@ async def on_member_join(member):
 
 @bot.event
 async def on_message(message):
-   @bot.event
-async def on_message(message):
     if message.author.bot:
         return
 
@@ -109,8 +107,8 @@ async def on_message(message):
     if message.channel.id == VOUCHES_CHANNEL_ID:
         await message.add_reaction("❤️")
 
-        # Check if this user is the one linked to a vouch request
-        for msg_id, user_id in list(vouch_messages.items()):
+        # Check if this user is linked to a vouch request
+        for msg_id, (user_id, ticket_channel_id) in list(vouch_messages.items()):
             if message.author.id == user_id:
                 try:
                     # Delete the vouch request message
@@ -118,15 +116,10 @@ async def on_message(message):
                     await vouch_msg.delete()
                     del vouch_messages[msg_id]
 
-                    # Find the ticket channel where this user was the creator
-                    for channel in message.guild.channels:
-                        if channel.category_id == TICKET_CATEGORY_ID:
-                            creator = await get_ticket_creator(channel)
-                            if creator and creator.id == user_id:
-                                # Send transcript & close commands
-                                await channel.send("$transcript")
-                                await channel.send("$close")
-                                break
+                    # Send $close in the user's ticket channel
+                    ticket_channel = message.guild.get_channel(ticket_channel_id)
+                    if ticket_channel:
+                        await ticket_channel.send("$close")
                 except:
                     pass
 
@@ -299,45 +292,8 @@ async def done(ctx):
     )
     vouch_messages[vouch_msg.id] = (creator.id, ctx.channel.id)  # store user + ticket channel
 
-
-@bot.event
-async def on_message(message):
-    if message.author.bot:
-        return
-
-    # ❤️ Auto-add reaction in vouches channel
-    if message.channel.id == VOUCHES_CHANNEL_ID:
-        await message.add_reaction("❤️")
-
-        # Check if this user is linked to a vouch request
-        for msg_id, (user_id, ticket_channel_id) in list(vouch_messages.items()):
-            if message.author.id == user_id:
-                try:
-                    # Delete the vouch request message
-                    vouch_msg = await message.channel.fetch_message(msg_id)
-                    await vouch_msg.delete()
-                    del vouch_messages[msg_id]
-
-                    # Send $close in the user's ticket channel
-                    ticket_channel = message.guild.get_channel(ticket_channel_id)
-                    if ticket_channel:
-                        await ticket_channel.send("$close")
-                except:
-                    pass
-
-    # 🎯 W/L Voting reactions
-    if message.channel.id == 1401443587903852594:
-        try:
-            await message.add_reaction("<:w_:1401444970216427520>")
-            await message.add_reaction("<:Le:1401444943356100731>")
-        except Exception as e:
-            print(f"❌ Failed to react in voting channel: {e}")
-
-    # ✅ Always process bot commands last
-    await bot.process_commands(message)
-
 # ----------------------------
 # Start bot
 # ----------------------------
 if __name__ == "__main__":
-    asyncio.run(bot.start(TOKEN))
+    bot.run(TOKEN)
