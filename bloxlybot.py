@@ -269,7 +269,6 @@ VOUCHES_CHANNEL_ID = 1378129031202865162
 # Track vouch request messages
 vouch_messages = {}  # {vouch_channel_message_id: ticket_creator_id}
 
-bot = commands.Bot(command_prefix="!", intents=discord.Intents.all())
 
 # Helper to detect the actual ticket creator
 async def get_ticket_creator(channel):
