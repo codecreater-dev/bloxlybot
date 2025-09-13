@@ -258,36 +258,47 @@ from discord.ext import commands
 ticket_creators = {}  # {ticket_channel_id: user_id}
 vouch_messages = {}   # {vouch_channel_message_id: ticket_creator_id}
 
+import re
+import discord
+from discord.ext import commands
+
 TICKET_CATEGORY_ID = 1378491378518200394
 VERIFIED_ROLE_ID = 1378477855532519504
 VOUCHES_CHANNEL_ID = 1378129031202865162
 
-# Detect new ticket creation
-@bot.event
-async def on_guild_channel_create(channel):
-    if channel.category_id == TICKET_CATEGORY_ID:
-        # Get channel creator from channel's audit logs
-        guild = channel.guild
-        async for entry in guild.audit_logs(limit=1, action=discord.AuditLogAction.channel_create):
-            if entry.target.id == channel.id:
-                ticket_creators[channel.id] = entry.user.id
-                break
+# Track vouch request messages
+vouch_messages = {}  # {vouch_channel_message_id: ticket_creator_id}
+
+bot = commands.Bot(command_prefix="!", intents=discord.Intents.all())
+
+# Helper to detect the actual ticket creator
+async def get_ticket_creator(channel):
+    # 1️⃣ Check permission overwrites
+    for overwrite in channel.overwrites:
+        member = overwrite[0]
+        perms = overwrite[1]
+        if isinstance(member, discord.Member) and not member.bot:
+            if perms.send_messages and perms.view_channel:
+                return member
+    # 2️⃣ Fallback: check channel name for user ID
+    match = re.search(r'\d{17,20}', channel.name)
+    if match:
+        return channel.guild.get_member(int(match.group()))
+    return None
 
 # !done command for admins
 @bot.command()
 @commands.has_permissions(administrator=True)
 async def done(ctx):
-    # Check if this is a ticket channel
     if ctx.channel.category_id != TICKET_CATEGORY_ID:
         await ctx.send("⚠️ This command can only be used inside Ticket Tool tickets.")
         return
 
-    creator_id = ticket_creators.get(ctx.channel.id)
-    if not creator_id:
-        await ctx.send("⚠️ Could not find the creator of this ticket.")
+    creator = await get_ticket_creator(ctx.channel)
+    if not creator:
+        await ctx.send("⚠️ Could not detect the ticket creator.")
         return
 
-    creator = ctx.guild.get_member(creator_id)
     role = ctx.guild.get_role(VERIFIED_ROLE_ID)
     vouches_channel = ctx.guild.get_channel(VOUCHES_CHANNEL_ID)
 
@@ -297,30 +308,35 @@ async def done(ctx):
         except discord.Forbidden:
             await ctx.send(f"⚠️ Cannot assign role to {creator.mention}.")
 
-    # Run Ticket Tool commands
+    # Send Ticket Tool commands as text
     await ctx.send("/transcript")
     await ctx.send("/close")
 
-    # Send vouch request
+    # Send vouch request without mentioning role
     vouch_msg = await vouches_channel.send(
-        f"{creator.mention} has been given the **Verified Customer** role. Please leave a vouch! ✅"
+        f"{creator.mention}, please leave a vouch! ✅"
     )
     vouch_messages[vouch_msg.id] = creator.id
 
-# Delete vouch request when creator posts in vouches channel
+# Delete vouch request when ticket creator posts in vouches channel
 @bot.event
 async def on_message(message):
-    if message.channel.id == VOUCHES_CHANNEL_ID and not message.author.bot:
+    if message.author.bot:
+        await bot.process_commands(message)
+        return
+
+    if message.channel.id == VOUCHES_CHANNEL_ID:
         for msg_id, user_id in list(vouch_messages.items()):
             if message.author.id == user_id:
-                vouch_channel = message.channel
                 try:
-                    msg = await vouch_channel.fetch_message(msg_id)
+                    msg = await message.channel.fetch_message(msg_id)
                     await msg.delete()
                     del vouch_messages[msg_id]
                 except:
                     pass
+
     await bot.process_commands(message)
+
 
 # ✅ Add this for async extension loading and startup
 async def main():
