@@ -248,22 +248,9 @@ async def done(ctx):
         f"📢 Remember to leave a vouch in {vouch_channel.mention}."
     )
 
-    # Send vouch request
+    # Send vouch request (❌ no auto-delete now)
     vouch_msg = await vouch_channel.send(f"{creator.mention}, please leave a vouch! ✅")
     vouch_messages[vouch_msg.id] = (creator.id, ctx.channel.id)
-
-    # Auto-delete vouch request after 30 minutes
-    async def delete_vouch_later(msg_id):
-        await asyncio.sleep(1800)
-        if msg_id in vouch_messages:
-            try:
-                msg = await vouch_channel.fetch_message(msg_id)
-                await msg.delete()
-            except:
-                pass
-            del vouch_messages[msg_id]
-
-    bot.loop.create_task(delete_vouch_later(vouch_msg.id))
 
 # ---------------- START BOT ----------------
 bot.run(TOKEN)
